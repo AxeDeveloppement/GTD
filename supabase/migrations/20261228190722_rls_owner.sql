@@ -170,11 +170,9 @@ create policy "contexts_delete" on public.contexts
 
 -- ----------------------------------------------------------------------------
 -- 5. Suppression de l'ancienne colonne owner_username
---    (décommenter après vérification que l'app fonctionne avec owner_id)
+--    Fait dans la migration 20261228200651_drop_owner_username.sql après
+--    vérification que l'app fonctionne avec owner_id + RLS.
 -- ----------------------------------------------------------------------------
--- alter table public.tasks    drop column if exists owner_username;
--- alter table public.projects drop column if exists owner_username;
--- alter table public.contexts drop column if exists owner_username;
 
 -- Index pour accélérer les politiques
 create index if not exists idx_tasks_owner_id    on public.tasks (owner_id);
