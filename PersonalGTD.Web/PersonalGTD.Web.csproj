@@ -8,9 +8,17 @@
          de la RCL elle-même. -->
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Cache de téléchargement Blazor DÉSACTIVÉ : empêche le navigateur de réutiliser
+         d'anciennes ressources _framework (ex. cache d'une build github.io servie
+         sur localhost) qui cassaient le démarrage avec "WebAssembly.Module" errors. -->
     <BlazorCacheBootResources>false</BlazorCacheBootResources>
     <BlazorWebAssemblyEnableIntegrityValidation>false</BlazorWebAssemblyEnableIntegrityValidation>
     <WasmFingerprintAssets>false</WasmFingerprintAssets>
+    <WasmEnableNoCacheDownloadResourceHandling>true</WasmEnableNoCacheDownloadResourceHandling>
+    <!-- En Debug : serveur Kestrel (dotnet run) avec no-store sur tout, pour que
+         Ctrl+Maj+R / rechargement récupèrent toujours les fichiers fraîchement compilés.
+         Les artefacts déployés (dotnet publish) gardent les en-têtes par défaut. -->
+    <NoCacheStaticWebAssets Condition="'$(Configuration)'=='Debug'">true</NoCacheStaticWebAssets>
   </PropertyGroup>
 
   <ItemGroup>

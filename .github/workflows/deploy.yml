@@ -52,6 +52,8 @@ jobs:
           REPO_NAME=$(echo "${{ github.repository }}" | cut -d'/' -f2)
           
           # S'assurer que le base href est correct dans l'index.html publié
+          # (placeholder __BASE_HREF__ remplacé par /<repo>/ ; fallback si déjà "/")
+          sed -i "s|<base href=\"__BASE_HREF__\" />|<base href=\"/${REPO_NAME}/\" />|g" release/wwwroot/index.html
           sed -i "s|<base href=\"/\" />|<base href=\"/${REPO_NAME}/\" />|g" release/wwwroot/index.html
           
           # Générer le 404.html dynamique pour le routage SPA

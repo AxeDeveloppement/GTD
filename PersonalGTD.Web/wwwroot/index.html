@@ -5,10 +5,63 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Mon organiseur</title>
+    <!-- Base href : le pipeline GitHub Pages remplace __BASE_HREF__ par /GTD/
+         via sed (voir deploy.yml). En local la ligne reste intacte → "/" relatif,
+         donc BaseUri = origin courante (localhost:5080), sans jamais embarquer
+         de sous-chemin résiduel qui ferait échouer la allowlist OAuth. -->
+    <base href="/" />
     <script>
-        var path = window.location.pathname;
-        var base = path.indexOf('/GTD/') !== -1 ? '/GTD/' : '/';
-        document.write('<base href="' + base + '" />');
+        // Badge de version VISIBLE (localhost uniquement) : permet de vérifier d'un coup d'œil
+        // que la page chargée est bien la dernière build. S'il manque, l'onglet tourne
+        // encore sur une ancienne version / cache.
+        (function () {
+            if (location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
+            console.log('[index.html] BUILD v20h31 (fix cache github.io actif)');
+            var badge = document.createElement('div');
+            badge.textContent = 'localhost FIX v20h31';
+            badge.style.cssText = 'position:fixed;bottom:4px;right:4px;z-index:99999;background:#0a7d3a;color:#fff;font:12px monospace;padding:2px 8px;border-radius:4px;opacity:.85;';
+            (document.body || document.documentElement).appendChild(badge);
+        })();
+    </script>
+    <script>
+        // Purge du cache de téléchargement Blazor (Cache Storage / localStorage) qui peut
+        // servir d'anciennes ressources d'une AUTRE origine (ex. builds github.io) et
+        // faire échouer le démarrage (erreur WebAssembly.Module depuis wasm:...).
+        // Ce cache n'est PAS vidé par Ctrl+Maj+R : il faut le supprimer explicitement.
+        // S'exécute uniquement en local (localhost / 127.0.0.1), jamais sur github.io.
+        (function () {
+            if (location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
+
+            // Marqueur anti-boucle : on ne purge/recharge qu'une fois par session d'onglet.
+            if (sessionStorage.getItem('blazor-cache-purge-v1')) return;
+
+            var purged = [];
+            if ('caches' in window) {
+                caches.keys().then(function (names) {
+                    names.forEach(function (name) { purged.push(name); return caches.delete(name); });
+                }).then(function () {
+                    // localStorage : uniquement les clés techniques du cache de ressources Blazor.
+                    // On préserve sb-* (session Supabase) pour ne pas déconnecter l'utilisateur.
+                    Object.keys(localStorage).forEach(function (k) {
+                        if (k.indexOf('blazor') !== -1 && k.indexOf('sb-') === -1) {
+                            localStorage.removeItem(k);
+                            purged.push('localStorage:' + k);
+                        }
+                    });
+                    if (purged.length > 0) {
+                        sessionStorage.setItem('blazor-cache-purge-v1', '1');
+                        console.warn('[index.html] Cache Blazor purgé (' + purged.length + ' entrées) :', purged.join(', '));
+                        location.reload();
+                    }
+                }).catch(function (e) {
+                    console.warn('[index.html] Purge du cache impossible :', e);
+                });
+            }
+        })();
+    </script>
+    <script>
+        // DIAGNOSTIC : trace l'état initial dans la console DevTools (F12).
+        console.log('[index.html] URL au chargement :', window.location.href);
     </script>
     <!-- CSS partagé : source unique dans PersonalGTD.Shared/wwwroot/css,
          servi par Blazor sous _content/PersonalGTD.Shared/ -->
@@ -19,6 +72,19 @@
         // Capture immédiate du token Supabase avant toute redirection ou chargement Blazor
         if (window.location.hash && window.location.hash.indexOf('access_token=') !== -1) {
             localStorage.setItem('supabase_auth_token', window.location.hash);
+        }
+
+        // DIAGNOSTIC OAUTH : si l'URL contient un message d'erreur Supabase (retombée
+        // sur le Site URL quand le redirect_to est refusé à l'étape callback), on l'affiche
+        // en bandeau rouge pour pouvoir le lire sans DevTools.
+        if (window.location.search && window.location.search.indexOf('error=') !== -1) {
+            var qs = new URLSearchParams(window.location.search.slice(1));
+            var msg = 'ERREUR OAUTH: ' + (qs.get('error_description') || qs.get('error') || 'inconnue');
+            console.error('[index.html] ' + msg, '| href=' + window.location.href);
+            var bar = document.createElement('div');
+            bar.textContent = msg;
+            bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#c62828;color:#fff;font:13px monospace;padding:6px 10px;';
+            (document.body || document.documentElement).appendChild(bar);
         }
 
         // SPA Redirect Handler for GitHub Pages
