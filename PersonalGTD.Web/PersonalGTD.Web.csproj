@@ -2,6 +2,10 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <!-- NB : DEMO_MODE est désormais défini uniquement dans
+         PersonalGTD.Shared.csproj (Debug). Le source generator Razor des
+         projets exécutants compile les razor de la RCL avec les constantes
+         de la RCL elle-même. -->
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <BlazorCacheBootResources>false</BlazorCacheBootResources>

@@ -17,6 +17,17 @@ public class AuthService
     public Guid? CurrentUserId { get; private set; }
     public bool IsInitialized { get; private set; }
 
+    // Le mode démo (connexion par identifiants en dur) est défini dans
+    // PersonalGTD.Shared.csproj uniquement pour la configuration Debug
+    // (<DefineConstants>DEMO_MODE</DefineConstants>). L'UI MainLayout s'en
+    // sert pour masquer/afficher le formulaire username/password.
+    public static bool IsDemoMode =>
+#if DEMO_MODE
+        true;
+#else
+        false;
+#endif
+
     public event Action? OnAuthStateChanged;
 
     public void NotifyAuthenticationStateChanged()
