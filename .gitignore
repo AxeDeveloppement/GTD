@@ -6,6 +6,10 @@
 # dotenv files
 .env
 
+# Supabase CLI (état local du projet lié : ne pas committer)
+supabase/.temp/
+supabase/.branches/
+
 # User-specific files
 *.rsuser
 *.suo
@@ -485,5 +489,8 @@ $RECYCLE.BIN/
 
 local_release/
 
-a p p s e t t i n g s . D e v e l o p m e n t . j s o n  
- 
+# Supabase CLI (état local lié au projet : ne pas committer)
+supabase/.temp/
+supabase/.branches/
+
+PersonalGTD.Web/wwwroot/appsettings.Development.json

@@ -14,6 +14,7 @@ public class AuthService
     private readonly Supabase.Client _supabase;
     private readonly ISessionStorage _sessionStorage;
     public string? CurrentUser { get; private set; }
+    public Guid? CurrentUserId { get; private set; }
     public bool IsInitialized { get; private set; }
 
     public event Action? OnAuthStateChanged;
@@ -63,11 +64,12 @@ public class AuthService
                     var user = session.User;
                     if (user != null)
                     {
-                        var username = MapEmailToUsername(user.Email);
-                        if (username != null)
+                        var userId = user.Id;
+                        if (!string.IsNullOrEmpty(userId))
                         {
-                            CurrentUser = username;
-                            try { await _sessionStorage.SetItemAsync("gtd_user", username).ConfigureAwait(false); } catch { }
+                            CurrentUser = user.Email;
+                            CurrentUserId = Guid.TryParse(userId, out var parsed) ? parsed : (Guid?)null;
+                            try { await _sessionStorage.SetItemAsync("gtd_user_id", userId!).ConfigureAwait(false); } catch { }
                         }
                     }
                 }
@@ -79,8 +81,10 @@ public class AuthService
                 if (_supabase.Auth.CurrentSession == null)
                 {
                     CurrentUser = null;
+                    CurrentUserId = null;
                     try { await _sessionStorage.RemoveItemAsync("supabase_session").ConfigureAwait(false); } catch { }
                     try { await _sessionStorage.RemoveItemAsync("gtd_user").ConfigureAwait(false); } catch { }
+                    try { await _sessionStorage.RemoveItemAsync("gtd_user_id").ConfigureAwait(false); } catch { }
                     NotifyAuthenticationStateChanged();
                 }
             }
@@ -124,11 +128,14 @@ public class AuthService
                 await _sessionStorage.RemoveItemAsync("supabase_auth_token");
             }
 
-            // 3. Charger la session persistée classique via ISessionStorage
-            var savedUser = await _sessionStorage.GetItemAsync("gtd_user");
-            if (!string.IsNullOrEmpty(savedUser))
+            // 3. Charger l'identifiant Supabase persisté (owner_id) via ISessionStorage
+            var savedUserId = await _sessionStorage.GetItemAsync("gtd_user_id");
+            if (!string.IsNullOrEmpty(savedUserId))
             {
-                CurrentUser = savedUser;
+                if (Guid.TryParse(savedUserId, out var parsedId))
+                {
+                    CurrentUserId = parsedId;
+                }
                 NotifyAuthenticationStateChanged();
             }
 
@@ -157,12 +164,18 @@ public class AuthService
 
             if (user != null)
             {
-                var username = MapEmailToUsername(user.Email) ?? user.Email;
-                if (!string.IsNullOrEmpty(username))
+                // Suppression du mapping d'emails codés en dur (MapEmailToUsername) :
+                // l'identité de possession est désormais l'Id Supabase (owner_id).
+                var userId = user.Id;
+                if (!string.IsNullOrEmpty(userId))
                 {
-                    CurrentUser = username;
-                    try { await _sessionStorage.SetItemAsync("gtd_user", username); } catch { }
-                    
+                    CurrentUser = user.Email;
+                    if (Guid.TryParse(userId, out var parsedId))
+                    {
+                        CurrentUserId = parsedId;
+                    }
+                    try { await _sessionStorage.SetItemAsync("gtd_user_id", userId!); } catch { }
+
                     if (currentSession != null)
                     {
                         var sessionJson = JsonSerializer.Serialize(currentSession);
@@ -278,13 +291,15 @@ public class AuthService
             var session = _supabase.Auth.CurrentSession;
             if (session?.User != null)
             {
-                var email = session.User.Email;
-                var username = MapEmailToUsername(email);
-                
-                if (username != null)
+                var userId = session.User.Id;
+                if (!string.IsNullOrEmpty(userId))
                 {
-                    CurrentUser = username;
-                    await _sessionStorage.SetItemAsync("gtd_user", username);
+                    CurrentUser = session.User.Email;
+                    if (Guid.TryParse(userId, out var parsedId))
+                    {
+                        CurrentUserId = parsedId;
+                    }
+                    await _sessionStorage.SetItemAsync("gtd_user_id", userId!);
                     NotifyAuthenticationStateChanged();
                     return true;
                 }
@@ -295,19 +310,6 @@ public class AuthService
         {
             return false;
         }
-    }
-
-    private string? MapEmailToUsername(string? email)
-    {
-        if (string.IsNullOrEmpty(email)) return null;
-
-        if (email.Equals("axel.developpement@gmail.com", StringComparison.OrdinalIgnoreCase))
-            return "Axel";
-        
-        if (email.Equals("depeyrelaurence3001@gmail.com", StringComparison.OrdinalIgnoreCase))
-            return "Dounette";
-        
-        return email; // Default to email if no mapping
     }
 
 #if DEMO_MODE
@@ -346,10 +348,12 @@ public class AuthService
     public async Task LogoutAsync()
     {
         CurrentUser = null;
+        CurrentUserId = null;
         try
         {
             await _supabase.Auth.SignOut();
             await _sessionStorage.RemoveItemAsync("gtd_user");
+            await _sessionStorage.RemoveItemAsync("gtd_user_id");
         }
         catch { }
         NotifyAuthenticationStateChanged();

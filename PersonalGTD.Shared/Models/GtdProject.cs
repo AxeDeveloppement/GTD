@@ -18,8 +18,8 @@ public class GtdProject : BaseModel
     [Column("color")]
     public string Color { get; set; } = "#4f46e5"; // Default Indigo
 
-    [Column("owner_username")]
-    public string? OwnerUsername { get; set; }
+    [Column("owner_id")]
+    public Guid? OwnerId { get; set; }
 
     [Column("status")]
     public GtdStatus Status { get; set; } = GtdStatus.NextAction;

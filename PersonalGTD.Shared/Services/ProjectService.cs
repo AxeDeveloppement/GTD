@@ -14,47 +14,45 @@ public class ProjectService : IProjectService
         _authService = authService;
     }
 
+    // La protection des données est désormais assurée par la RLS Supabase
+    // (politique owner_id = auth.uid()), plus par un filtre côté client.
+    // Voir supabase/migrations/001_rls_owner.sql
+
     public async Task<List<GtdProject>> GetProjectsAsync()
     {
-        var user = _authService.CurrentUser;
-        if (string.IsNullOrEmpty(user)) return new List<GtdProject>();
-        var response = await _supabase.From<GtdProject>().Filter("owner_username", Supabase.Postgrest.Constants.Operator.Equals, user).Get();
-        return response.Models.Where(x => x.OwnerUsername == user).ToList();
+        if (_authService.CurrentUserId == null) return new List<GtdProject>();
+        var response = await _supabase.From<GtdProject>().Get();
+        return response.Models;
     }
 
     public async Task<GtdProject?> GetProjectAsync(Guid id)
     {
-        var user = _authService.CurrentUser;
-        if (string.IsNullOrEmpty(user)) return null;
-        var response = await _supabase.From<GtdProject>().Where(x => x.Id == id).Filter("owner_username", Supabase.Postgrest.Constants.Operator.Equals, user).Get();
-        return response.Models.FirstOrDefault(x => x.OwnerUsername == user);
+        if (_authService.CurrentUserId == null) return null;
+        var response = await _supabase.From<GtdProject>().Where(x => x.Id == id).Get();
+        return response.Models.FirstOrDefault();
     }
 
     public async Task AddProjectAsync(GtdProject project)
     {
-        var user = _authService.CurrentUser;
-        if (string.IsNullOrEmpty(user)) return;
-        project.OwnerUsername = user;
+        if (_authService.CurrentUserId == null) return;
+        project.OwnerId = _authService.CurrentUserId;
         await _supabase.From<GtdProject>().Insert(project);
     }
 
     public async Task UpdateProjectAsync(GtdProject project)
     {
-        var user = _authService.CurrentUser;
-        if (string.IsNullOrEmpty(user)) return;
-        project.OwnerUsername = user;
-        // CRIT-04: Ajouter le filtre owner_username pour empêcher le take-over de projet
+        if (_authService.CurrentUserId == null) return;
+        project.OwnerId = _authService.CurrentUserId;
+        // La RLS empêche la modification d'une ligne appartenant à un autre utilisateur.
         await _supabase
             .From<GtdProject>()
             .Where(x => x.Id == project.Id)
-            .Filter("owner_username", Supabase.Postgrest.Constants.Operator.Equals, user)
             .Update(project);
     }
 
     public async Task DeleteProjectAsync(Guid id)
     {
-        var user = _authService.CurrentUser;
-        if (string.IsNullOrEmpty(user)) return;
-        await _supabase.From<GtdProject>().Where(x => x.Id == id).Filter("owner_username", Supabase.Postgrest.Constants.Operator.Equals, user).Delete();
+        if (_authService.CurrentUserId == null) return;
+        await _supabase.From<GtdProject>().Where(x => x.Id == id).Delete();
     }
 }

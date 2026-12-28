@@ -32,6 +32,7 @@ else if (AuthService.CurrentUser == null)
 
             <!-- Formulaire -->
             <div class="login-form">
+#if DEMO_MODE
                 <div class="login-field">
                     <label class="login-label">Identifiant</label>
                     <input @bind="loginUsername" type="text" class="login-input" placeholder="Votre nom d'utilisateur" />
@@ -56,6 +57,7 @@ else if (AuthService.CurrentUser == null)
                 </button>
 
                 <div class="login-divider">OU</div>
+#endif
 
                 <div class="google-oauth-container">
                     <p class="google-oauth-text">
@@ -65,6 +67,7 @@ else if (AuthService.CurrentUser == null)
                 </div>
             </div>
 
+#if DEMO_MODE
             <!-- Encart démo -->
             <button class="demo-card" @onclick="FillDemo" title="Cliquer pour pré-remplir les champs">
                 <div class="demo-icon">
@@ -78,6 +81,7 @@ else if (AuthService.CurrentUser == null)
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                 </div>
             </button>
+#endif
 
         </div>
     </div>

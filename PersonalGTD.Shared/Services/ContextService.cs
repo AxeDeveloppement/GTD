@@ -14,47 +14,45 @@ public class ContextService : IContextService
         _authService = authService;
     }
 
+    // La protection des données est désormais assurée par la RLS Supabase
+    // (politique owner_id = auth.uid()), plus par un filtre côté client.
+    // Voir supabase/migrations/001_rls_owner.sql
+
     public async Task<List<GtdContext>> GetContextsAsync()
     {
-        var user = _authService.CurrentUser;
-        if (string.IsNullOrEmpty(user)) return new List<GtdContext>();
-        var response = await _supabase.From<GtdContext>().Filter("owner_username", Supabase.Postgrest.Constants.Operator.Equals, user).Get();
-        return response.Models.Where(x => x.OwnerUsername == user).ToList();
+        if (_authService.CurrentUserId == null) return new List<GtdContext>();
+        var response = await _supabase.From<GtdContext>().Get();
+        return response.Models;
     }
 
     public async Task<GtdContext?> GetContextAsync(Guid id)
     {
-        var user = _authService.CurrentUser;
-        if (string.IsNullOrEmpty(user)) return null;
-        var response = await _supabase.From<GtdContext>().Where(x => x.Id == id).Filter("owner_username", Supabase.Postgrest.Constants.Operator.Equals, user).Get();
-        return response.Models.FirstOrDefault(x => x.OwnerUsername == user);
+        if (_authService.CurrentUserId == null) return null;
+        var response = await _supabase.From<GtdContext>().Where(x => x.Id == id).Get();
+        return response.Models.FirstOrDefault();
     }
 
     public async Task AddContextAsync(GtdContext context)
     {
-        var user = _authService.CurrentUser;
-        if (string.IsNullOrEmpty(user)) return;
-        context.OwnerUsername = user;
+        if (_authService.CurrentUserId == null) return;
+        context.OwnerId = _authService.CurrentUserId;
         await _supabase.From<GtdContext>().Insert(context);
     }
 
     public async Task UpdateContextAsync(GtdContext context)
     {
-        var user = _authService.CurrentUser;
-        if (string.IsNullOrEmpty(user)) return;
-        context.OwnerUsername = user;
-        // CRIT-04: Ajouter le filtre owner_username pour empêcher le take-over de contexte
+        if (_authService.CurrentUserId == null) return;
+        context.OwnerId = _authService.CurrentUserId;
+        // La RLS empêche la modification d'une ligne appartenant à un autre utilisateur.
         await _supabase
             .From<GtdContext>()
             .Where(x => x.Id == context.Id)
-            .Filter("owner_username", Supabase.Postgrest.Constants.Operator.Equals, user)
             .Update(context);
     }
 
     public async Task DeleteContextAsync(Guid id)
     {
-        var user = _authService.CurrentUser;
-        if (string.IsNullOrEmpty(user)) return;
-        await _supabase.From<GtdContext>().Where(x => x.Id == id).Filter("owner_username", Supabase.Postgrest.Constants.Operator.Equals, user).Delete();
+        if (_authService.CurrentUserId == null) return;
+        await _supabase.From<GtdContext>().Where(x => x.Id == id).Delete();
     }
 }
