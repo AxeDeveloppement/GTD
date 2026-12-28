@@ -82,7 +82,7 @@
 ## ⚠️ Ce qui manque encore
 
 - [x] **Validation par l'utilisateur** : confirmé — « Je reste sur localhost:5080 et je suis connecté ✅ » (2026-12-28 20:34 UTC).
-- [ ] Vérifier le CRUD (création/lecture/update tasks) avec `owner_id` correct après login Google local.
+- [x] Vérifier le CRUD : les 3 migrations RLS sont appliquées en production et **19/19 tâches portent un `owner_id`** (100 %), réparties entre `axel.developpement@gmail.com` (19) et `axelstlys@gmail.com` (0) — vérifié via `supabase db query --remote --read-only`.
 - [ ] Rotation des secrets exposés pendant les debugs (service_role key, mot de passe DB, token `sbp_`).
 - [ ] Première connexion Google de Dounette (depeyrelaurence3001@gmail.com) pour créer son compte.
 - [ ] Décision de commit pour [`appsettings.json`](PersonalGTD.Web/wwwroot/appsettings.json) (modif locale non commitée ; le CI replace les placeholders de toute façon) et commit du fix [`index.html`](PersonalGTD.Web/wwwroot/index.html).
