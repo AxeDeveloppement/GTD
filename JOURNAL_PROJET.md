@@ -58,6 +58,11 @@
   Diagnostic via Supabase CLI authentifié (`supabase config pull/push`, projet `jbolffzgbwqystewrxng`) :
   la config distante contenait bien `http://localhost:5080` (sans slash final) mais la validation GoTrue est **stricte** :
   `redirect_to=http://localhost:5080/` (avec slash, produit par `NavigationManager.BaseUri`) ne correspondait pas à l'entrée sans slash.
+  ⚠️ Précision importante : la "callback URL" n'est PAS configurée côté Google — Google renvoie toujours vers
+  `https://jbolffzgbwqystewrxng.supabase.co/auth/v1/callback` (configuré dans Google Cloud Console).
+  C'est le **`redirect_to`** (la destination APRÈS le callback, porté dans l'état OAuth de Supabase) qui était refusé :
+  Supabase le compare à son allowlist (`additional_redirect_urls`) avec une correspondance **exacte, slash final compris**.
+  L'entrée `http://localhost:5080` (sans `/`) ne matchait pas `http://localhost:5080/` (avec `/`) → fallback Site URL (github.io).
 - **FIX** : `supabase config push` — ajout des variantes exactes dans `additional_redirect_urls` :
   `http://localhost:5080/`, `http://localhost:5080/auth/callback`, `http://localhost:5080/auth/callback/`.
 - **Vérification empirique** (curl) : avec un state valide, `/auth/v1/callback` redirige désormais vers

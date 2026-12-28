@@ -16,7 +16,9 @@
 @code {
     private async Task SignInWithGoogle()
     {
-        // Rediriger vers la page de callback dédiée pour gérer le token
+        // Rediriger vers Google avec pour destination le BaseUri courant (localhost ou github.io).
+        // NB : le BaseUri (avec / final) doit figurer EXACTEMENT dans l'allowlist Supabase
+        // (additional_redirect_urls) — la comparaison GoTrue est stricte, slash compris.
         var callbackUrl = NavigationManager.BaseUri;
         var url = await AuthService.GetGoogleSignInUrl(callbackUrl);
         if (!string.IsNullOrEmpty(url))
