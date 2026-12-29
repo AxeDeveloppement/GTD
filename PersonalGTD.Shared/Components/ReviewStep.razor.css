@@ -3,22 +3,27 @@
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    background: white;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
+    background: var(--lumina-card);
+    backdrop-filter: var(--lumina-glass-blur);
+    -webkit-backdrop-filter: var(--lumina-glass-blur);
+    border: 1px solid var(--lumina-border-soft);
+    border-top-color: var(--lumina-border);
+    border-left-color: var(--lumina-border);
+    border-radius: var(--lumina-radius-sm);
     padding: 1rem 1.25rem;
     transition: all 0.2s;
 }
 
 .review-step:hover {
-    box-shadow: 0 4px 8px rgba(0,0,0,0.06);
+    box-shadow: 0 8px 32px rgba(123, 97, 255, 0.15);
+    border-color: rgba(123, 97, 255, 0.35);
     transform: translateY(-1px);
 }
 
 .review-step.done {
-    background: #f0fdf4;
-    border-color: #86efac;
-    opacity: 0.7;
+    background: rgba(145, 126, 255, 0.06);
+    border-color: rgba(145, 126, 255, 0.2);
+    opacity: 0.6;
 }
 
 .step-main {
@@ -47,22 +52,23 @@
 .step-title {
     font-size: 0.95rem;
     font-weight: 600;
-    color: #1e293b;
+    font-family: var(--lumina-font-heading);
+    color: var(--lumina-on-surface);
 }
 
 .review-step.done .step-title {
     text-decoration: line-through;
-    color: #94a3b8;
+    color: var(--lumina-on-surface-muted);
 }
 
 .step-description {
     font-size: 0.875rem;
-    color: #64748b;
+    color: var(--lumina-on-surface-variant);
     line-height: 1.5;
 }
 
 .review-step.done .step-description {
-    color: #94a3b8;
+    color: var(--lumina-on-surface-muted);
 }
 
 .step-link {
@@ -71,19 +77,19 @@
     gap: 0.3rem;
     font-size: 0.8rem;
     font-weight: 500;
-    color: #4f46e5;
+    color: var(--lumina-primary);
     text-decoration: none;
-    border: 1px solid #c7d2fe;
-    background: #eef2ff;
+    border: 1px solid rgba(145, 126, 255, 0.3);
+    background: var(--lumina-active-nav);
     padding: 0.2rem 0.6rem;
-    border-radius: 6px;
+    border-radius: 9999px;
     width: fit-content;
     transition: all 0.2s;
 }
 
 .step-link:hover {
-    background: #e0e7ff;
-    border-color: #a5b4fc;
+    background: rgba(145, 126, 255, 0.3);
+    border-color: rgba(145, 126, 255, 0.5);
 }
 
 .step-check-btn {
@@ -91,24 +97,25 @@
     height: 36px;
     min-width: 36px;
     border-radius: 50%;
-    border: 2px solid #cbd5e1;
-    background: white;
+    border: 2px solid rgba(201, 196, 216, 0.35);
+    background: rgba(255, 255, 255, 0.04);
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    color: #22c55e;
+    color: var(--lumina-primary);
     transition: all 0.2s;
     flex-shrink: 0;
 }
 
 .step-check-btn:hover {
-    border-color: #22c55e;
-    background: #f0fdf4;
+    border-color: var(--lumina-primary-container);
+    background: var(--lumina-active-nav);
 }
 
 .step-check-btn.checked {
-    background: #22c55e;
-    border-color: #22c55e;
+    background: var(--lumina-gradient);
+    border-color: transparent;
     color: white;
+    box-shadow: 0 4px 16px rgba(123, 97, 255, 0.4);
 }

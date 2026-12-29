@@ -1,39 +1,49 @@
+/* ═══════════════════════════════════════════════════════════════
+   TaskItemCard — Lumina GTD (dark glass theme)
+   Tokens defined globally in app.css :root (--lumina-*)
+   ═══════════════════════════════════════════════════════════════ */
+
 .task-card {
     display: flex;
     align-items: center;
     padding: 1.25rem;
-    background-color: white;
-    border-radius: 12px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-    border: 1px solid #e2e8f0;
-    transition: all 0.2s;
+    background: var(--lumina-card);
+    backdrop-filter: var(--lumina-glass-blur);
+    -webkit-backdrop-filter: var(--lumina-glass-blur);
+    border-radius: var(--lumina-radius);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
+    border: 1px solid var(--lumina-border-soft);
+    border-top-color: var(--lumina-border);
+    border-left-color: var(--lumina-border);
+    transition: all 0.25s ease;
     width: 100%;
     gap: 1rem;
 }
 
 .task-card:hover {
-    box-shadow: 0 4px 12px -1px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 8px 32px rgba(123, 97, 255, 0.15);
+    border-color: rgba(123, 97, 255, 0.35);
     transform: translateY(-2px);
 }
 
 .highlighted-task {
     animation: highlight-pulse 2s ease-out;
-    border-color: #6366f1;
+    border-color: var(--lumina-primary-container);
 }
 
 @keyframes highlight-pulse {
-    0% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.4); border-color: #6366f1; background-color: #e0e7ff; }
-    70% { box-shadow: 0 0 0 10px rgba(99, 102, 241, 0); border-color: #6366f1; background-color: white; }
-    100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); border-color: #e2e8f0; }
+    0% { box-shadow: 0 0 0 0 rgba(145, 126, 255, 0.45); border-color: var(--lumina-primary-container); background-color: rgba(145, 126, 255, 0.18); }
+    70% { box-shadow: 0 0 0 10px rgba(145, 126, 255, 0); border-color: var(--lumina-primary-container); background-color: var(--lumina-card); }
+    100% { box-shadow: 0 0 0 0 rgba(145, 126, 255, 0); border-color: var(--lumina-border-soft); }
 }
 
 .task-card.completed {
-    opacity: 0.6;
+    opacity: 0.55;
 }
 
 .task-card.completed .task-title {
     text-decoration: line-through;
-    color: #94a3b8;
+    color: var(--lumina-on-surface-muted);
 }
 
 .task-content {
@@ -47,7 +57,8 @@
 .task-title {
     font-size: 1.05rem;
     font-weight: 500;
-    color: #0f172a;
+    color: var(--lumina-on-surface);
+    font-family: var(--lumina-font-heading);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -56,8 +67,28 @@
 }
 
 .task-title:hover {
-    color: #4f46e5;
+    color: var(--lumina-primary);
     text-decoration: underline;
+    text-decoration-color: rgba(201, 191, 255, 0.5);
+}
+
+.task-waiting-for {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+    color: var(--lumina-on-surface-muted);
+    margin-top: 0.3rem;
+}
+
+.task-waiting-for svg {
+    flex-shrink: 0;
+    opacity: 0.7;
+}
+
+.task-waiting-for strong {
+    color: var(--lumina-primary);
+    font-weight: 600;
 }
 
 .task-badges {
@@ -69,11 +100,11 @@
 .badge-select {
     font-size: 0.75rem;
     padding: 0.25rem 0.6rem;
-    border-radius: 9999px;
+    border-radius: var(--lumina-radius-full);
     font-weight: 500;
     outline: none;
     cursor: pointer;
-    font-family: inherit;
+    font-family: var(--lumina-font-body);
     appearance: none; /* Hide default arrow */
     -webkit-appearance: none;
     -moz-appearance: none;
@@ -86,7 +117,44 @@
 }
 
 .badge-select:hover {
-    filter: brightness(0.95);
+    filter: brightness(1.15);
+}
+
+.badge-select:focus {
+    border-color: var(--lumina-primary-container);
+    box-shadow: 0 0 0 2px rgba(123, 97, 255, 0.2);
+}
+
+.badge-select option {
+    color: var(--lumina-on-surface);
+    background-color: var(--lumina-card-solid);
+}
+
+/* Badge énergie (⚡ 1-5) : pas de flèche dropdown supplémentaire, compact */
+.energy-badge {
+    padding-right: 0.5rem;
+    background-image: none;
+    max-width: 8.5rem;
+}
+
+/* Badge durée estimée : champ nombre compact, minutes */
+input[type="number"].time-badge {
+    padding-right: 0.5rem;
+    background-image: none;
+    max-width: 4.5rem;
+    font-family: inherit;
+    color-scheme: dark;
+}
+
+input[type="number"].time-badge::-webkit-outer-spin-button,
+input[type="number"].time-badge::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+input[type="number"].time-badge {
+    -moz-appearance: textfield;
+    appearance: textfield;
 }
 
 input[type="date"].badge-select {
@@ -94,6 +162,7 @@ input[type="date"].badge-select {
     background-image: none;
     font-family: inherit;
     position: relative;
+    color-scheme: dark;
 }
 
 input[type="date"].empty-date::-webkit-datetime-edit {
@@ -102,7 +171,7 @@ input[type="date"].empty-date::-webkit-datetime-edit {
 
 input[type="date"].empty-date::before {
     content: "+ Date..";
-    color: #64748b;
+    color: var(--lumina-on-surface-muted);
     position: absolute;
     left: 0.6rem;
     pointer-events: none;
@@ -125,28 +194,36 @@ input[type="date"].badge-select::-webkit-calendar-picker-indicator {
 }
 
 .status-select {
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
+    border: 1px solid var(--lumina-border);
+    border-radius: var(--lumina-radius-sm);
     padding: 0.4rem 0.5rem;
     font-size: 0.8rem;
-    color: #475569;
-    background: #f8fafc;
+    color: var(--lumina-on-surface-variant);
+    background: rgba(30, 27, 75, 0.6);
     outline: none;
     cursor: pointer;
-    font-family: inherit;
+    font-family: var(--lumina-font-body);
+    color-scheme: dark;
+    transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .status-select:focus {
-    border-color: #4f46e5;
+    border-color: var(--lumina-primary-container);
+    box-shadow: 0 0 0 2px rgba(123, 97, 255, 0.2);
+}
+
+.status-select option {
+    color: var(--lumina-on-surface);
+    background-color: var(--lumina-card-solid);
 }
 
 .desc-button {
     background: none;
     border: none;
-    color: #94a3b8;
+    color: var(--lumina-on-surface-muted);
     cursor: pointer;
     padding: 0.5rem;
-    border-radius: 8px;
+    border-radius: var(--lumina-radius-sm);
     transition: all 0.2s;
     display: flex;
     align-items: center;
@@ -154,23 +231,23 @@ input[type="date"].badge-select::-webkit-calendar-picker-indicator {
 }
 
 .desc-button:hover {
-    background-color: #f1f5f9;
-    color: #64748b;
+    background-color: rgba(255, 255, 255, 0.06);
+    color: var(--lumina-on-surface);
 }
 
 .desc-button.has-note {
-    color: #4f46e5;
-    background-color: #e0e7ff;
+    color: var(--lumina-primary);
+    background-color: var(--lumina-active-nav);
 }
 
 .delete-button {
     background: none;
     border: none;
-    color: #cbd5e1;
+    color: rgba(201, 196, 216, 0.35);
     cursor: pointer;
     min-width: 44px;
     min-height: 44px;
-    border-radius: 8px;
+    border-radius: var(--lumina-radius-sm);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -178,19 +255,20 @@ input[type="date"].badge-select::-webkit-calendar-picker-indicator {
 }
 
 .delete-button:hover {
-    color: #ef4444;
-    background-color: #fee2e2;
+    color: var(--lumina-error);
+    background-color: rgba(147, 0, 10, 0.3);
 }
 
-/* Modal Styles */
+/* ─── Modal ─── */
 .modal-overlay {
     position: fixed;
     top: 0;
     left: 0;
     width: 100vw;
     height: 100vh;
-    background: rgba(15, 23, 42, 0.5);
-    backdrop-filter: blur(4px);
+    background: rgba(10, 10, 20, 0.65);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -198,11 +276,16 @@ input[type="date"].badge-select::-webkit-calendar-picker-indicator {
 }
 
 .modal-content {
-    background: white;
+    background: var(--lumina-card);
+    backdrop-filter: var(--lumina-glass-blur-lg) saturate(160%);
+    -webkit-backdrop-filter: var(--lumina-glass-blur-lg) saturate(160%);
     width: 90%;
     max-width: 600px;
-    border-radius: 16px;
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    border-radius: var(--lumina-radius);
+    border: 1px solid var(--lumina-border-soft);
+    border-top-color: var(--lumina-border);
+    border-left-color: var(--lumina-border);
+    box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5), var(--lumina-glow);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -219,28 +302,34 @@ input[type="date"].badge-select::-webkit-calendar-picker-indicator {
     justify-content: space-between;
     align-items: center;
     padding: 1.25rem 1.5rem;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--lumina-border-soft);
 }
 
 .modal-header h3 {
     margin: 0;
     font-size: 1.1rem;
-    color: #0f172a;
+    font-family: var(--lumina-font-heading);
+    background: var(--lumina-text-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
 }
 
 .close-modal-btn {
     background: none;
     border: none;
-    color: #64748b;
+    color: var(--lumina-on-surface-muted);
     cursor: pointer;
     padding: 0.25rem;
     border-radius: 6px;
     display: flex;
+    transition: all 0.2s;
 }
 
 .close-modal-btn:hover {
-    background: #f1f5f9;
-    color: #0f172a;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--lumina-on-surface);
 }
 
 .modal-body {
@@ -257,81 +346,97 @@ input[type="date"].badge-select::-webkit-calendar-picker-indicator {
 }
 
 .modal-field label {
-    font-size: 0.85rem;
+    font-size: 0.72rem;
     font-weight: 600;
-    color: #64748b;
+    color: var(--lumina-on-surface-muted);
     text-transform: uppercase;
     letter-spacing: 0.05em;
+    font-family: var(--lumina-font-body);
 }
 
 .modal-input {
     width: 100%;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
+    border: 1px solid var(--lumina-border);
+    border-radius: var(--lumina-radius-sm);
     padding: 0.75rem 1rem;
-    font-family: inherit;
+    font-family: var(--lumina-font-body);
     font-size: 1rem;
-    color: #0f172a;
+    color: var(--lumina-on-surface);
+    background: var(--lumina-card-solid);
     outline: none;
     transition: border-color 0.2s, box-shadow 0.2s;
+    box-sizing: border-box;
 }
 
 .modal-input:focus {
-    border-color: #6366f1;
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+    border-color: var(--lumina-primary-container);
+    box-shadow: 0 0 0 2px rgba(123, 97, 255, 0.2);
 }
 
 .modal-textarea {
     width: 100%;
     min-height: 200px;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
+    border: 1px solid var(--lumina-border);
+    border-radius: var(--lumina-radius-sm);
     padding: 1rem;
-    font-family: inherit;
+    font-family: var(--lumina-font-body);
     font-size: 0.95rem;
-    color: #334155;
+    color: var(--lumina-on-surface-variant);
+    background: var(--lumina-card-solid);
     resize: vertical;
     outline: none;
-    transition: border-color 0.2s;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    box-sizing: border-box;
 }
 
 .modal-textarea:focus {
-    border-color: #6366f1;
+    border-color: var(--lumina-primary-container);
+    box-shadow: 0 0 0 2px rgba(123, 97, 255, 0.2);
 }
 
 .modal-footer {
     padding: 1.25rem 1.5rem;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid var(--lumina-border-soft);
     display: flex;
     justify-content: flex-end;
     gap: 0.75rem;
-    background: #f8fafc;
+    background: rgba(255, 255, 255, 0.02);
 }
 
 .btn-cancel {
-    background: white;
-    border: 1px solid #e2e8f0;
+    background: transparent;
+    border: 1px solid var(--lumina-border);
     padding: 0.5rem 1rem;
-    border-radius: 8px;
+    border-radius: var(--lumina-radius-full);
     font-weight: 500;
-    color: #64748b;
+    font-family: var(--lumina-font-body);
+    color: var(--lumina-on-surface-variant);
     cursor: pointer;
+    transition: all 0.2s;
 }
 
-.btn-cancel:hover { background: #f1f5f9; }
+.btn-cancel:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--lumina-on-surface);
+}
 
 .btn-save {
-    background: #4f46e5;
+    background: var(--lumina-gradient);
     border: none;
     padding: 0.5rem 1.25rem;
-    border-radius: 8px;
-    font-weight: 500;
+    border-radius: var(--lumina-radius-full);
+    font-weight: 600;
+    font-family: var(--lumina-font-body);
     color: white;
     cursor: pointer;
-    transition: background 0.2s;
+    box-shadow: var(--lumina-glow);
+    transition: opacity 0.2s, transform 0.2s;
 }
 
-.btn-save:hover { background: #4338ca; }
+.btn-save:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+}
 
 @keyframes slideIn {
     from { opacity: 0; transform: translateY(10px); }

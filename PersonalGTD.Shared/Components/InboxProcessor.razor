@@ -1,0 +1,256 @@
+@using PersonalGTD.Shared.Models
+
+<div class="processor-overlay">
+    <div class="processor-modal">
+        <div class="processor-header">
+            <div class="processor-header-text">
+                <h3>Traiter l'Inbox</h3>
+                <p class="processor-progress">@ProcessedCount / @(ProcessedCount + Queue.Count) traitées</p>
+            </div>
+            <button class="processor-close" @onclick="Close" title="Fermer">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+        </div>
+
+        @if (Queue.Count == 0 && TotalProcessed > 0)
+        {
+            <div class="processor-done">
+                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                <p>Inbox à zéro. Boîte de réception vidée !</p>
+                <button class="btn btn-secondary" @onclick="Close">Fermer</button>
+            </div>
+        }
+        else
+        {
+            var item = Queue.Peek();
+
+            <div class="processor-item-title">
+                <span class="item-label">Élément en cours</span>
+                <span class="item-title">@item.Title</span>
+            </div>
+
+            @if (Step == WizardStep.Actionable)
+            {
+                <p class="wizard-question">Est-ce actionnable ?</p>
+                <p class="wizard-hint">Y a-t-il une action physique à entreprendre, même dans un futur lointain ?</p>
+                <div class="wizard-actions">
+                    <button class="btn btn-primary" @onclick="() => { Step = WizardStep.ActionType; }">Oui, c'est actionnable</button>
+                    <button class="btn btn-secondary" @onclick="() => { Step = WizardStep.NotActionable; }">Non</button>
+                </div>
+            }
+            else if (Step == WizardStep.NotActionable)
+            {
+                <p class="wizard-question">Pas actionnable : que faire de « @item.Title » ?</p>
+                <div class="wizard-actions">
+                    <button class="btn btn-primary" @onclick="() => RouteAsync(GtdStatus.Sometime)">Un jour / Peut-être</button>
+                    <button class="btn btn-danger" @onclick="DiscardAsync">À la poubelle</button>
+                </div>
+                <button class="btn-back" @onclick="GoBack">← Retour</button>
+            }
+            else if (Step == WizardStep.ActionType)
+            {
+                <p class="wizard-question">Est-ce une prochaine action ?</p>
+                <p class="wizard-hint">Une seule étape physique visible, à faire immédiatement quand le moment vient.</p>
+                <div class="wizard-actions">
+                    <button class="btn btn-primary" @onclick="() => { Step = WizardStep.SingleAction; }">Oui, action immédiate</button>
+                    <button class="btn btn-secondary" @onclick="() => { Step = WizardStep.MultiStep; }">Non, c'est plusieurs étapes</button>
+                </div>
+                <button class="btn-back" @onclick="GoBack">← Retour</button>
+            }
+            else if (Step == WizardStep.SingleAction)
+            {
+                <p class="wizard-question">Où placer « @item.Title » ?</p>
+                <div class="wizard-destinations">
+                    <button class="destination-card" @onclick="() => RouteAsync(GtdStatus.NextAction)">
+                        <span class="dest-icon">⚡</span>
+                        <span class="dest-name">Prochaines actions</span>
+                        <span class="dest-desc">À faire dès qu'un créneau se libère</span>
+                    </button>
+                    <button class="destination-card" @onclick="() => Step = WizardStep.WaitingFor">
+                        <span class="dest-icon">⏳</span>
+                        <span class="dest-name">En attente</span>
+                        <span class="dest-desc">Dépend d'une autre personne</span>
+                    </button>
+                    <button class="destination-card" @onclick="OpenSchedule">
+                        <span class="dest-icon">📅</span>
+                        <span class="dest-name">Agenda</span>
+                        <span class="dest-desc">Date ou moment précis</span>
+                    </button>
+                </div>
+                <button class="btn-back" @onclick="GoBack">← Retour</button>
+            }
+            else if (Step == WizardStep.WaitingFor)
+            {
+                <p class="wizard-question">En attente de qui, pour « @item.Title » ?</p>
+                <div class="wizard-field">
+                    <label for="waiting-for">Qui doit agir ?</label>
+                    <input id="waiting-for" type="text" class="wizard-input" placeholder="Ex. : Laurie, le facteur…" @bind="waitingFor" />
+                </div>
+                <div class="wizard-actions">
+                    <button class="btn btn-primary" disabled="@(string.IsNullOrWhiteSpace(waitingFor))" @onclick="() => RouteAsync(GtdStatus.Waiting)">
+                        Mettre en attente
+                    </button>
+                </div>
+                <button class="btn-back" @onclick="GoBack">← Retour</button>
+            }
+            else if (Step == WizardStep.Schedule)
+            {
+                <p class="wizard-question">Quand faire « @item.Title » ?</p>
+                <div class="wizard-field">
+                    <label for="schedule-date">Date</label>
+                    <input id="schedule-date" type="date" class="wizard-input" @bind="scheduleDate" />
+                </div>
+                <div class="wizard-actions">
+                    <button class="btn btn-primary" disabled="@(scheduleDate == null)" @onclick="() => RouteAsync(GtdStatus.NextAction)">
+                        Placer dans l'Agenda
+                    </button>
+                </div>
+                <button class="btn-back" @onclick="GoBack">← Retour</button>
+            }
+            else if (Step == WizardStep.MultiStep)
+            {
+                <p class="wizard-question">Rattacher « @item.Title » à un projet ?</p>
+                <div class="wizard-field">
+                    <label for="multi-project">Projet</label>
+                    <select id="multi-project" class="wizard-input" @bind="selectedProjectId">
+                        <option value="@Guid.Empty">-- Choisir un projet --</option>
+                        @if (Projects != null)
+                        {
+                            @foreach (var p in Projects.Where(p => p.Status != GtdStatus.Done && p.Status != GtdStatus.Abandoned))
+                            {
+                                <option value="@p.Id">@p.Name</option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="wizard-actions">
+                    <button class="btn btn-primary" disabled="@(selectedProjectId == Guid.Empty)" @onclick="() => RouteAsync(GtdStatus.NextAction)">
+                        rattacher au projet
+                    </button>
+                </div>
+                <button class="btn-back" @onclick="GoBack">← Retour</button>
+            }
+
+            <div class="processor-context-row">
+                <label for="ctx-select">Contexte</label>
+                <select id="ctx-select" class="wizard-input" @bind="selectedContextId">
+                    <option value="@Guid.Empty">-- Aucun --</option>
+                    @if (Contexts != null)
+                    {
+                        @foreach (var c in Contexts)
+                        {
+                            <option value="@c.Id">@c.Name</option>
+                        }
+                    }
+                </select>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private enum WizardStep
+    {
+        Actionable,
+        NotActionable,
+        ActionType,
+        SingleAction,
+        WaitingFor,
+        Schedule,
+        MultiStep
+    }
+
+    [Parameter] public List<GtdItem> InboxTasks { get; set; } = new();
+    [Parameter] public List<GtdProject> Projects { get; set; } = new();
+    [Parameter] public List<GtdContext> Contexts { get; set; } = new();
+    [Parameter] public EventCallback<GtdItem> OnTaskUpdated { get; set; }
+    [Parameter] public EventCallback<Guid> OnTaskDeleted { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private readonly Queue<GtdItem> Queue = new();
+    private WizardStep Step;
+    private Guid selectedProjectId = Guid.Empty;
+    private Guid selectedContextId = Guid.Empty;
+    private string waitingFor = string.Empty;
+    private DateTime? scheduleDate;
+    private int ProcessedCount;
+    private int TotalProcessed;
+
+    protected override void OnInitialized()
+    {
+        foreach (var t in InboxTasks)
+        {
+            Queue.Enqueue(t);
+        }
+        TotalProcessed = Queue.Count;
+    }
+
+    private GtdItem Current => Queue.Peek();
+
+    private async Task RouteAsync(GtdStatus status)
+    {
+        var item = Current;
+        item.Status = status;
+        item.ContextId = selectedContextId == Guid.Empty ? null : selectedContextId;
+
+        if (status == GtdStatus.Waiting)
+        {
+            item.WaitingFor = string.IsNullOrWhiteSpace(waitingFor) ? null : waitingFor.Trim();
+            waitingFor = string.Empty;
+        }
+        else if (status == GtdStatus.NextAction && Step == WizardStep.Schedule && scheduleDate is { } date)
+        {
+            item.DueDate = DateTime.SpecifyKind(date, DateTimeKind.Utc);
+        }
+        else if (Step == WizardStep.MultiStep && selectedProjectId != Guid.Empty)
+        {
+            item.ProjectId = selectedProjectId;
+        }
+
+        Queue.Dequeue();
+        ProcessedCount++;
+        ResetStepState();
+        await OnTaskUpdated.InvokeAsync(item);
+    }
+
+    private async Task DiscardAsync()
+    {
+        var item = Current;
+        Queue.Dequeue();
+        ProcessedCount++;
+        ResetStepState();
+        await OnTaskDeleted.InvokeAsync(item.Id);
+    }
+
+    private void OpenSchedule()
+    {
+        scheduleDate = null;
+        Step = WizardStep.Schedule;
+    }
+
+    private void GoBack()
+    {
+        if (Step == WizardStep.Actionable) return;
+        Step = Step switch
+        {
+            WizardStep.NotActionable => WizardStep.Actionable,
+            WizardStep.ActionType => WizardStep.Actionable,
+            WizardStep.SingleAction => WizardStep.ActionType,
+            WizardStep.WaitingFor => WizardStep.SingleAction,
+            WizardStep.Schedule => WizardStep.SingleAction,
+            WizardStep.MultiStep => WizardStep.ActionType,
+            _ => WizardStep.Actionable
+        };
+    }
+
+    private void ResetStepState()
+    {
+        Step = WizardStep.Actionable;
+        selectedProjectId = Guid.Empty;
+        selectedContextId = Guid.Empty;
+        waitingFor = string.Empty;
+        scheduleDate = null;
+    }
+
+    private Task Close() => OnClose.InvokeAsync();
+}

@@ -9,9 +9,23 @@
 <PageTitle>Boîte de réception - Mon organiseur</PageTitle>
 
 <div class="page-header">
-    <h2 class="page-title">Boîte de réception</h2>
-    <p class="page-subtitle">Capturez tout ce qui demande votre attention.</p>
+    <div class="header-text">
+        <h2 class="page-title">Boîte de réception</h2>
+        <p class="page-subtitle">Capturez tout ce qui demande votre attention.</p>
+    </div>
+    @if (inboxTasks != null && inboxTasks.Any())
+    {
+        <button class="process-inbox-button" @onclick="() => showProcessor = true">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+            Traiter l'Inbox (@inboxTasks.Count)
+        </button>
+    }
 </div>
+
+@if (showProcessor && inboxTasks != null && inboxTasks.Any())
+{
+    <InboxProcessor InboxTasks="inboxTasks" Projects="projects" Contexts="contexts" OnTaskUpdated="HandleTaskUpdated" OnTaskDeleted="DeleteItemAsync" OnClose="ProcessorClosed" />
+}
 
 <div class="gtd-container">
     <div class="add-task-card">
@@ -64,7 +78,7 @@
         }
         else
         {
-            @foreach (var task in tasks.Where(t => t.Status == GtdStatus.Inbox))
+            @foreach (var task in inboxTasks)
             {
                 <TaskItemCard Task="task" Projects="projects" Contexts="contexts" OnTaskUpdated="HandleTaskUpdated" OnTaskDeleted="DeleteItemAsync" />
             }
@@ -76,6 +90,9 @@
     private IEnumerable<GtdItem>? tasks;
     private List<GtdProject>? projects;
     private List<GtdContext>? contexts;
+    private bool showProcessor;
+
+    private List<GtdItem> inboxTasks => tasks?.Where(t => t.Status == GtdStatus.Inbox).ToList() ?? new();
     
     private string newTaskTitle = string.Empty;
     private Guid newProjectId = Guid.Empty;
@@ -129,5 +146,10 @@
     {
         await TaskService.DeleteItemAsync(id);
         await LoadTasksAsync();
+    }
+
+    private void ProcessorClosed()
+    {
+        showProcessor = false;
     }
 }

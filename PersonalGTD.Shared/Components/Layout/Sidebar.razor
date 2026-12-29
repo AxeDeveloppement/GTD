@@ -1,6 +1,8 @@
 @inject NavigationManager Navigation
 @inject PersonalGTD.Shared.Services.ReviewStateService ReviewState
 @inject PersonalGTD.Shared.Services.NotificationService NotificationService
+@inject PersonalGTD.Shared.Services.IProjectService ProjectService
+@inject PersonalGTD.Shared.Services.ITaskService TaskService
 @implements IDisposable
 
 <div class="sidebar @(IsOpen ? "open" : "")">
@@ -25,6 +27,10 @@
             <NavLink class="nav-item" href="projects" @onclick="CloseSidebar">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="13" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
                 <span>Projets</span>
+                @if (ProjectsNoActionCount > 0)
+                {
+                    <span class="nav-badge" title="@ProjectsNoActionCount projet(s) sans prochaine action">⚠️ @ProjectsNoActionCount</span>
+                }
             </NavLink>
             <NavLink class="nav-item" href="next-actions" @onclick="CloseSidebar">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 16 16 12 12 8"></polyline><line x1="8" y1="12" x2="16" y2="12"></line></svg>
@@ -85,6 +91,10 @@
 
     private bool isReviewDue = false;
     private System.Timers.Timer? timer;
+    private int projectsNoActionCount;
+
+    /// <summary>Nombre de projets actifs sans aucune prochaine action (alerte GTD).</summary>
+    private int ProjectsNoActionCount => projectsNoActionCount;
 
     protected override void OnInitialized()
     {
@@ -94,6 +104,27 @@
         timer.Start();
         ReviewState.OnStateChanged += OnStateChanged;
         NotificationService.OnStateChanged += OnStateChanged;
+        _ = LoadProjectsAlertCountAsync();
+    }
+
+    private async Task LoadProjectsAlertCountAsync()
+    {
+        try
+        {
+            var projects = await ProjectService.GetProjectsAsync();
+            var tasks = await TaskService.GetItemsAsync();
+            var taskList = tasks?.ToList() ?? new List<PersonalGTD.Shared.Models.GtdItem>();
+            projectsNoActionCount = projects
+                .Where(p => p.Status == PersonalGTD.Shared.Models.GtdStatus.NextAction
+                            && !taskList.Any(t => t.ProjectId == p.Id && t.Status == PersonalGTD.Shared.Models.GtdStatus.NextAction))
+                .Count();
+        }
+        catch
+        {
+            projectsNoActionCount = 0;
+        }
+
+        StateHasChanged();
     }
 
     private async Task CloseSidebar()

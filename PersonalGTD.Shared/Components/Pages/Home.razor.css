@@ -1,3 +1,38 @@
+/* ═══════════════════════════════════════════════════════════════
+   Home — formulaire nouvelle tâche (Lumina GTD, dark glass)
+   Tokens globaux : app.css :root (--lumina-*)
+   ═══════════════════════════════════════════════════════════════ */
+
+.page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.process-inbox-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1.1rem;
+    border: none;
+    border-radius: var(--lumina-radius-full);
+    background: var(--lumina-gradient);
+    color: #fff;
+    font-family: var(--lumina-font-body);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: var(--lumina-glow);
+    transition: all 0.2s ease;
+}
+
+.process-inbox-button:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+}
+
 .gtd-container {
     display: flex;
     flex-direction: column;
@@ -5,68 +40,89 @@
 }
 
 .add-task-card {
-    background: #ffffff;
-    border-radius: 16px;
+    background: var(--lumina-card);
+    backdrop-filter: var(--lumina-glass-blur);
+    -webkit-backdrop-filter: var(--lumina-glass-blur);
+    border-radius: var(--lumina-radius);
     padding: 1.5rem;
     display: flex;
     flex-direction: column;
     gap: 1rem;
-    border: 1px solid #e2e8f0;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    border: 1px solid var(--lumina-border-soft);
+    border-top-color: var(--lumina-border);
+    border-left-color: var(--lumina-border);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
     margin-bottom: 0.5rem;
 }
 
 .task-input {
     width: 100%;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
+    border: 1px solid var(--lumina-border);
+    border-radius: var(--lumina-radius-sm);
     padding: 0.875rem 1.125rem;
     font-size: 1rem;
+    font-family: var(--lumina-font-body);
     outline: none;
     transition: all 0.2s;
-    background: #f8fafc;
-    color: #0f172a;
+    background: var(--lumina-card-solid);
+    color: var(--lumina-on-surface);
     box-sizing: border-box;
 }
 
+.task-input::placeholder {
+    color: var(--lumina-on-surface-muted);
+}
+
 .task-input:focus {
-    border-color: #4f46e5;
-    background: #ffffff;
-    box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.1);
+    border-color: var(--lumina-primary-container);
+    background: var(--lumina-card-solid);
+    box-shadow: 0 0 0 2px rgba(123, 97, 255, 0.2);
 }
 
 .selectors {
     display: flex;
     gap: 0.75rem;
     width: 100%;
+    min-width: 0; /* évite que le bloc force le débordement horizontal */
 }
 
 .project-select, .context-select {
     flex: 1;
     min-width: 0; /* Important pour flex-shrink */
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
+    border: 1px solid var(--lumina-border);
+    border-radius: var(--lumina-radius-sm);
     padding: 0.75rem 1rem;
     font-size: 0.9rem;
     outline: none;
     transition: all 0.2s;
-    background: #f8fafc;
-    color: #0f172a;
-    font-family: inherit;
+    background: var(--lumina-card-solid);
+    color: var(--lumina-on-surface-variant);
+    font-family: var(--lumina-font-body);
     cursor: pointer;
+    color-scheme: dark;
     -webkit-appearance: none; /* Nettoyage Android */
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748b'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23c9c4d8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 0.75rem center;
     background-size: 1rem;
     padding-right: 2.5rem;
 }
 
+.project-select:focus, .context-select:focus {
+    border-color: var(--lumina-primary-container);
+    box-shadow: 0 0 0 2px rgba(123, 97, 255, 0.2);
+}
+
+.project-select option, .context-select option {
+    color: var(--lumina-on-surface);
+    background-color: var(--lumina-card-solid);
+}
+
 .add-button {
-    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    background: var(--lumina-gradient);
     color: white;
     border: none;
-    border-radius: 12px;
+    border-radius: var(--lumina-radius-full);
     height: 48px;
     width: 100%;
     display: flex;
@@ -75,45 +131,65 @@
     cursor: pointer;
     font-weight: 600;
     font-size: 1rem;
+    font-family: var(--lumina-font-body);
     transition: all 0.2s;
-    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.2);
+    box-shadow: var(--lumina-glow);
 }
 
 .add-button:not(:disabled):hover {
     transform: translateY(-1px);
-    box-shadow: 0 6px 15px rgba(79, 70, 229, 0.3);
+    box-shadow: 0 10px 40px rgba(123, 97, 255, 0.45);
+    opacity: 0.92;
 }
 
 .add-button:disabled {
-    opacity: 0.5;
+    opacity: 0.4;
     cursor: not-allowed;
-    background: #94a3b8;
+    background: rgba(201, 196, 216, 0.2);
     box-shadow: none;
 }
 
+/* Desktop : une seule ligne bien alignée — input | contexte | projet | bouton */
 @media (min-width: 768px) {
     .add-task-card {
         flex-direction: row;
-        align-items: flex-end;
+        align-items: center;
+        flex-wrap: nowrap;
+        gap: 0.75rem;
+        padding: 1rem 1.25rem;
     }
-    
+
     .task-input {
-        flex: 2;
+        flex: 1 1 30%;
+        min-width: 180px;
     }
-    
+
     .selectors {
-        flex: 3;
+        flex: 1 1 auto;
+        min-width: 0;
     }
-    
+
+    .project-select, .context-select {
+        flex: 1 1 0;
+        min-width: 0;
+        padding-top: 0.875rem;
+        padding-bottom: 0.875rem;
+    }
+
     .add-button {
-        width: 60px;
-        flex-shrink: 0;
+        width: 48px;
+        height: 48px;
+        flex: 0 0 48px;
     }
 }
 
-@media (max-width: 480px) {
+/* Mobile : input pleine largeur, selects empilés, bouton pleine largeur */
+@media (max-width: 767px) {
     .selectors {
         flex-direction: column;
     }
-}
 
+    .add-button {
+        width: 100%;
+    }
+}

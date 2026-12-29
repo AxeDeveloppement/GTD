@@ -38,6 +38,14 @@ public class GtdItem : BaseModel
     [Column("due_date")]
     public DateTime? DueDate { get; set; }
 
+    /// <summary>GTD : personne //de quoi la tâche est-elle en attente (délégation).</summary>
+    [Column("waiting_for")]
+    public string? WaitingFor { get; set; }
+
+    /// <summary>GTD : horizon de planification (this_week, this_month, this_year, someday).</summary>
+    [Column("horizon")]
+    public string Horizon { get; set; } = string.Empty;
+
     [Column("owner_id")]
     public Guid? OwnerId { get; set; }
 }

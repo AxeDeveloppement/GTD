@@ -10,23 +10,23 @@
 }
 
 .fab-button {
-    width: 60px;
-    height: 60px;
+    width: 56px;
+    height: 56px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    background: var(--lumina-gradient);
     color: white;
     border: none;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4);
+    box-shadow: var(--lumina-glow);
     cursor: pointer;
     transition: transform 0.2s, box-shadow 0.2s, background 0.3s;
 }
 
 .fab-button:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(99, 102, 241, 0.5);
+    box-shadow: 0 10px 40px rgba(123, 97, 255, 0.45);
 }
 
 .fab-button:active {
@@ -34,23 +34,28 @@
 }
 
 .fab-button.expanded {
-    background: #475569;
-    box-shadow: 0 4px 14px rgba(71, 85, 105, 0.4);
+    background: rgba(17, 20, 21, 0.9);
+    border: 1px solid var(--lumina-border);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
 }
 
 .fab-input-panel {
-    background: white;
-    border-radius: 16px;
+    background: var(--lumina-card);
+    backdrop-filter: var(--lumina-glass-blur-lg) saturate(160%);
+    -webkit-backdrop-filter: var(--lumina-glass-blur-lg) saturate(160%);
+    border-radius: var(--lumina-radius);
     padding: 0.75rem;
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5);
     animation: popIn 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
     transform-origin: bottom right;
     width: 320px;
     max-width: 100%; /* ne peut jamais déborder de son contexte */
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--lumina-border-soft);
+    border-top-color: var(--lumina-border);
+    border-left-color: var(--lumina-border);
     overflow: hidden; /* contient tous les enfants — n'affecte pas le popup natif du select */
     /* Desktop : le panel sort vers le haut depuis le bouton FAB */
     order: -1;
@@ -69,7 +74,7 @@
     width: 100%;
     min-width: 0; /* permet aux enfants flex de se réduire */
     margin-top: 0.5rem;
-    border-top: 1px solid #f1f5f9;
+    border-top: 1px solid var(--lumina-border-soft);
     padding-top: 0.5rem;
     overflow: hidden;
 }
@@ -78,17 +83,28 @@
     flex: 1 1 0;       /* base de 0 : se distribue équitablement */
     min-width: 0;      /* évite le débordement flex */
     max-width: 100%;   /* ne sort jamais du conteneur */
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--lumina-border);
     border-radius: 8px;
     padding: 0.4rem 0.5rem;
     font-size: 0.85rem;
-    color: #475569;
-    background: #f8fafc;
+    font-family: var(--lumina-font-body);
+    color: var(--lumina-on-surface-variant);
+    background: var(--lumina-card-solid);
     outline: none;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     cursor: pointer;
+    color-scheme: dark;
+}
+
+.fab-select:focus {
+    border-color: var(--lumina-primary-container);
+}
+
+.fab-select option {
+    color: var(--lumina-on-surface);
+    background-color: var(--lumina-card-solid);
 }
 
 .quick-input {
@@ -96,31 +112,39 @@
     border: none;
     padding: 0.75rem 1rem;
     font-size: 1rem;
+    font-family: var(--lumina-font-body);
     outline: none;
     background: transparent;
+    color: var(--lumina-on-surface);
+}
+
+.quick-input::placeholder {
+    color: var(--lumina-on-surface-muted);
 }
 
 .quick-submit {
-    background: #e0e7ff;
-    color: #4f46e5;
+    background: var(--lumina-gradient);
+    color: white;
     border: none;
-    border-radius: 12px;
+    border-radius: var(--lumina-radius-full);
     width: 40px;
     height: 40px;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: background 0.2s;
+    box-shadow: 0 4px 16px rgba(123, 97, 255, 0.35);
+    transition: opacity 0.2s;
 }
 
 .quick-submit:hover:not(:disabled) {
-    background: #c7d2fe;
+    opacity: 0.9;
 }
 
 .quick-submit:disabled {
-    opacity: 0.5;
+    opacity: 0.4;
     cursor: not-allowed;
+    box-shadow: none;
 }
 
 .fab-overlay {
@@ -129,7 +153,7 @@
     left: 0;
     width: 100vw;
     height: 100vh;
-    background: rgba(15, 23, 42, 0.45);
+    background: rgba(10, 10, 20, 0.6);
     backdrop-filter: blur(3px);
     -webkit-backdrop-filter: blur(3px);
     z-index: 9999; /* sous le panel (10001) et le container (10000) */

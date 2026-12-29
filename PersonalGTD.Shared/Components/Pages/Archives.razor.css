@@ -1,8 +1,10 @@
+/* Archives — Lumina GTD (dark glass) */
+
 .tabs-container {
     display: flex;
     gap: 1rem;
     margin-bottom: 1.5rem;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--lumina-border-soft);
     padding-bottom: 0.5rem;
 }
 
@@ -12,18 +14,20 @@
     padding: 0.5rem 1rem;
     font-size: 1rem;
     font-weight: 500;
-    color: #64748b;
+    font-family: var(--lumina-font-body);
+    color: var(--lumina-on-surface-muted);
     cursor: pointer;
-    border-radius: 8px;
+    border-radius: 9999px;
     transition: all 0.2s;
 }
 
 .tab-button:hover {
-    color: #0f172a;
-    background: #f1f5f9;
+    color: var(--lumina-on-surface);
+    background: rgba(255, 255, 255, 0.06);
 }
 
 .tab-button.active {
-    color: #4f46e5;
-    background: #e0e7ff;
+    color: var(--lumina-primary);
+    background: var(--lumina-active-nav);
+    box-shadow: inset 0 0 0 1px rgba(145, 126, 255, 0.25);
 }

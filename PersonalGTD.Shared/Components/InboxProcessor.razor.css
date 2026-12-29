@@ -1,0 +1,305 @@
+.processor-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: rgba(18, 18, 31, 0.75);
+    backdrop-filter: var(--lumina-glass-blur-lg);
+    -webkit-backdrop-filter: var(--lumina-glass-blur-lg);
+    animation: overlay-fade-in 0.2s ease-out;
+}
+
+.processor-modal {
+    width: 100%;
+    max-width: 34rem;
+    max-height: 85vh;
+    overflow-y: auto;
+    background: var(--lumina-card);
+    border: 1px solid var(--lumina-border);
+    border-radius: var(--lumina-radius);
+    backdrop-filter: var(--lumina-glass-blur);
+    -webkit-backdrop-filter: var(--lumina-glass-blur);
+    box-shadow: var(--lumina-glow);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    animation: modal-pop 0.25s ease-out;
+}
+
+.processor-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.processor-header h3 {
+    margin: 0;
+    font-family: var(--lumina-font-heading);
+    color: var(--lumina-on-surface);
+    font-size: 1.25rem;
+}
+
+.processor-progress {
+    margin: 0.25rem 0 0;
+    font-size: 0.8rem;
+    color: var(--lumina-on-surface-muted);
+}
+
+.processor-close {
+    background: transparent;
+    border: 1px solid var(--lumina-border);
+    border-radius: var(--lumina-radius-sm);
+    color: var(--lumina-on-surface-variant);
+    width: 2.25rem;
+    height: 2.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+}
+
+.processor-close:hover {
+    color: var(--lumina-on-surface);
+    border-color: var(--lumina-primary);
+}
+
+.processor-item-title {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.9rem 1rem;
+    background: rgba(123, 97, 255, 0.08);
+    border: 1px solid var(--lumina-border-soft);
+    border-left: 3px solid var(--lumina-primary-container);
+    border-radius: var(--lumina-radius-sm);
+}
+
+.item-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--lumina-on-surface-muted);
+}
+
+.item-title {
+    font-family: var(--lumina-font-heading);
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--lumina-on-surface);
+}
+
+.wizard-question {
+    margin: 0;
+    font-family: var(--lumina-font-heading);
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--lumina-on-surface);
+}
+
+.wizard-hint {
+    margin: -0.75rem 0 0;
+    font-size: 0.85rem;
+    color: var(--lumina-on-surface-muted);
+}
+
+.wizard-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.wizard-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.wizard-field label,
+.processor-context-row label {
+    font-size: 0.8rem;
+    color: var(--lumina-on-surface-variant);
+}
+
+.wizard-input {
+    width: 100%;
+    padding: 0.6rem 0.8rem;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--lumina-border);
+    border-radius: var(--lumina-radius-sm);
+    color: var(--lumina-on-surface);
+    font-family: var(--lumina-font-body);
+    font-size: 0.9rem;
+    color-scheme: dark;
+}
+
+.wizard-input:focus {
+    outline: none;
+    border-color: var(--lumina-primary-container);
+    box-shadow: 0 0 0 2px rgba(145, 126, 255, 0.25);
+}
+
+.processor-context-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--lumina-border-soft);
+}
+
+.processor-context-row label {
+    flex-shrink: 0;
+}
+
+.wizard-destinations {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: 0.75rem;
+}
+
+.destination-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+    padding: 0.9rem;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--lumina-border);
+    border-radius: var(--lumina-radius-sm);
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s ease;
+    font-family: var(--lumina-font-body);
+}
+
+.destination-card:hover {
+    background: rgba(145, 126, 255, 0.12);
+    border-color: var(--lumina-primary-container);
+    transform: translateY(-2px);
+}
+
+.dest-icon {
+    font-size: 1.3rem;
+}
+
+.dest-name {
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--lumina-on-surface);
+}
+
+.dest-desc {
+    font-size: 0.75rem;
+    color: var(--lumina-on-surface-muted);
+}
+
+.btn {
+    padding: 0.65rem 1.1rem;
+    border-radius: var(--lumina-radius-full);
+    border: none;
+    font-family: var(--lumina-font-body);
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.btn-primary {
+    background: var(--lumina-gradient);
+    color: #fff;
+    box-shadow: var(--lumina-glow);
+}
+
+.btn-primary:not(:disabled):hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--lumina-border);
+    color: var(--lumina-on-surface);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-danger {
+    background: rgba(255, 180, 171, 0.12);
+    border: 1px solid rgba(255, 180, 171, 0.35);
+    color: var(--lumina-error);
+}
+
+.btn-danger:hover {
+    background: rgba(255, 180, 171, 0.2);
+}
+
+.btn-back {
+    align-self: flex-start;
+    background: transparent;
+    border: none;
+    color: var(--lumina-on-surface-muted);
+    font-family: var(--lumina-font-body);
+    font-size: 0.8rem;
+    cursor: pointer;
+    padding: 0.25rem 0;
+    transition: color 0.2s ease;
+}
+
+.btn-back:hover {
+    color: var(--lumina-primary);
+}
+
+.processor-done {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1.5rem 0;
+    color: var(--lumina-primary);
+    text-align: center;
+}
+
+.processor-done p {
+    margin: 0;
+    color: var(--lumina-on-surface);
+    font-size: 0.95rem;
+}
+
+@keyframes overlay-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes modal-pop {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@media (max-width: 480px) {
+    .processor-modal {
+        padding: 1rem;
+    }
+
+    .wizard-destinations {
+        grid-template-columns: 1fr;
+    }
+}

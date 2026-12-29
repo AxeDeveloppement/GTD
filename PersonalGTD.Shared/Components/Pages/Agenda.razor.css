@@ -1,12 +1,12 @@
 /* ====================================================
-   TABS — segment control moderne
+   TABS — segment control Lumina (dark glass)
    ==================================================== */
 .tabs-container {
     display: flex;
     justify-content: center;
-    background: rgba(241, 245, 249, 0.8);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: var(--lumina-card);
+    backdrop-filter: var(--lumina-glass-blur);
+    -webkit-backdrop-filter: var(--lumina-glass-blur);
     padding: 0.25rem;
     border-radius: 14px;
     margin: 0 auto 2rem auto;
@@ -14,7 +14,7 @@
     max-width: 100%;
     gap: 0.15rem;
     flex-wrap: wrap;
-    border: 1px solid rgba(226, 232, 240, 0.6);
+    border: 1px solid var(--lumina-border-soft);
 }
 
 .tab-button {
@@ -23,7 +23,7 @@
     padding: 0.5rem 0.75rem;
     font-size: 0.85rem;
     font-weight: 600;
-    color: #64748b;
+    color: var(--lumina-on-surface-muted);
     cursor: pointer;
     border-radius: 10px;
     transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
@@ -40,14 +40,14 @@
 }
 
 .tab-button:hover {
-    color: #1e293b;
-    background: rgba(255, 255, 255, 0.6);
+    color: var(--lumina-on-surface);
+    background: rgba(255, 255, 255, 0.05);
 }
 
 .tab-button.active {
-    color: #4f46e5;
-    background: #ffffff;
-    box-shadow: 0 2px 10px rgba(79, 70, 229, 0.12), 0 1px 4px rgba(0,0,0,0.06);
+    color: var(--lumina-primary);
+    background: var(--lumina-active-nav);
+    box-shadow: inset 0 0 0 1px rgba(145, 126, 255, 0.25);
 }
 
 .tab-button span {
@@ -98,8 +98,8 @@
     font-weight: 700;
 }
 
-.count-badge.red    { background: #ef4444; }
-.count-badge.orange { background: #f97316; }
+.count-badge.red    { background: #93000a; }
+.count-badge.orange { background: #7a3803; }
 
 /* ====================================================
    CALENDAR — CONTRÔLES (navigation mois)
@@ -116,18 +116,19 @@
     margin: 0;
     font-size: 1.5rem;
     font-weight: 700;
+    font-family: var(--lumina-font-heading);
     text-transform: capitalize;
     letter-spacing: -0.02em;
-    color: #0f172a;
-    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    color: var(--lumina-on-surface);
+    background: var(--lumina-text-gradient);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
 }
 
 .cal-btn {
-    background: white;
-    border: 1px solid #e2e8f0;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--lumina-border);
     border-radius: 10px;
     width: 38px;
     height: 38px;
@@ -135,17 +136,16 @@
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    color: #475569;
+    color: var(--lumina-on-surface-variant);
     transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
 }
 
 .cal-btn:hover {
-    background: #f8fafc;
-    border-color: #c7d2fe;
-    color: #4f46e5;
+    background: var(--lumina-active-nav);
+    border-color: rgba(145, 126, 255, 0.45);
+    color: var(--lumina-primary);
     transform: scale(1.05);
-    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.15);
+    box-shadow: 0 4px 12px rgba(123, 97, 255, 0.2);
 }
 
 /* ====================================================
@@ -162,7 +162,7 @@
     display: grid;
     grid-template-columns: repeat(7, 1fr);
     gap: 1px;
-    background: #e8ecf2;
+    background: var(--lumina-border-soft);
     border-radius: 16px;
     overflow: hidden;
 }
@@ -173,10 +173,10 @@
 @media (min-width: 1024px) {
     .calendar-wrapper {
         overflow: visible;
-        background: #f4f6fb; /* fond unifié léger = plus de damier flottant */
+        background: rgba(30, 27, 75, 0.25); /* fond unifié sombre = plus de damier flottant */
         border-radius: 20px;
         padding: 1.25rem;
-        box-shadow: inset 0 1px 3px rgba(0,0,0,0.04);
+        border: 1px solid var(--lumina-border-soft);
     }
 
     .calendar-grid {
@@ -194,20 +194,20 @@
         font-size: 0.78rem;
         letter-spacing: 0.08em;
         text-transform: uppercase;
-        color: #475569; /* plus contrasté qu'avant */
+        color: var(--lumina-on-surface-variant);
         padding: 0 0 0.85rem 0;
         border-bottom: none;
     }
 
     /* Cellule jour */
     .calendar-day {
-        background: #ffffff;
+        background: var(--lumina-card);
         min-height: 110px;
         padding: 0.75rem;
         display: flex;
         flex-direction: column;
         border-radius: 12px;
-        border: 1px solid rgba(226, 232, 240, 0.5); /* bordure très subtile pour délimiter sans damier dur */
+        border: 1px solid var(--lumina-border-soft); /* bordure très subtile pour délimiter sans damier dur */
         transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
         position: relative;
         overflow: hidden;
@@ -219,15 +219,15 @@
         position: absolute;
         inset: 0;
         border-radius: 14px;
-        background: linear-gradient(135deg, rgba(79,70,229,0.03) 0%, transparent 60%);
+        background: linear-gradient(135deg, rgba(145, 126, 255, 0.06) 0%, transparent 60%);
         opacity: 0;
         transition: opacity 0.2s ease;
         pointer-events: none;
     }
 
     .calendar-day:hover {
-        border-color: #e0e7ff;
-        box-shadow: 0 4px 16px rgba(79, 70, 229, 0.1);
+        border-color: rgba(145, 126, 255, 0.4);
+        box-shadow: 0 4px 16px rgba(123, 97, 255, 0.18);
         transform: translateY(-1px);
     }
 
@@ -237,9 +237,9 @@
 
     /* Jour courant */
     .calendar-day.today {
-        background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%);
-        border-color: #c7d2fe;
-        box-shadow: 0 2px 12px rgba(79, 70, 229, 0.12);
+        background: rgba(145, 126, 255, 0.12);
+        border-color: rgba(145, 126, 255, 0.45);
+        box-shadow: 0 2px 12px rgba(123, 97, 255, 0.2);
     }
 
     .calendar-day.today::after {
@@ -249,13 +249,13 @@
         left: 0;
         right: 0;
         height: 3px;
-        background: linear-gradient(90deg, #4f46e5, #7c3aed);
+        background: var(--lumina-gradient);
         border-radius: 14px 14px 0 0;
     }
 
     /* Jours d'un autre mois — même fond mais vraiment effacé */
     .calendar-day.other-month {
-        background: rgba(255,255,255,0.45);
+        background: rgba(255, 255, 255, 0.02);
         border-color: transparent;
     }
 
@@ -269,7 +269,7 @@
     .day-number {
         font-size: 0.88rem;
         font-weight: 700;          /* gras pour bien ressortir */
-        color: #1e293b;            /* quasi-noir, très lisible sur blanc */
+        color: var(--lumina-on-surface); /* très lisible sur fond sombre */
         width: 28px;
         height: 28px;
         display: flex;
@@ -283,14 +283,14 @@
     }
 
     .calendar-day.today .day-number {
-        background: linear-gradient(135deg, #4f46e5, #7c3aed);
+        background: var(--lumina-gradient);
         color: white;
         font-weight: 700;
-        box-shadow: 0 2px 8px rgba(79, 70, 229, 0.35);
+        box-shadow: 0 2px 8px rgba(123, 97, 255, 0.4);
     }
 
     .calendar-day.other-month .day-number {
-        color: #b0bec9;  /* toujours clair mais plus foncé que transparent */
+        color: rgba(201, 196, 216, 0.35); /* toujours clair mais plus effacé */
         font-weight: 400;
     }
 
@@ -318,32 +318,32 @@
     .cal-task:hover {
         filter: none;
         transform: translateX(2px);
-        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
     }
 
     .cal-red {
-        background: linear-gradient(90deg, #fff1f2, #ffe4e6);
-        border-left-color: #ef4444;
-        color: #be123c;
+        background: rgba(147, 0, 10, 0.25);
+        border-left-color: #ffb4ab;
+        color: #ffb4ab;
     }
     .cal-orange {
-        background: linear-gradient(90deg, #fff7ed, #ffedd5);
-        border-left-color: #f97316;
-        color: #c2410c;
+        background: rgba(148, 0, 228, 0.22);
+        border-left-color: #f3daff;
+        color: #f3daff;
     }
     .cal-green {
-        background: linear-gradient(90deg, #f0fdf4, #dcfce7);
-        border-left-color: #22c55e;
-        color: #15803d;
+        background: rgba(123, 97, 255, 0.18);
+        border-left-color: var(--lumina-primary-container);
+        color: var(--lumina-primary);
     }
 
     /* Indicateur débordement desktop */
     .cal-task-more {
         font-size: 0.68rem;
         font-weight: 600;
-        color: #94a3b8;
+        color: var(--lumina-on-surface-muted);
         padding: 0.15rem 0.35rem;
-        background: #f1f5f9;
+        background: rgba(255, 255, 255, 0.05);
         border-radius: 4px;
         text-align: center;
         cursor: default;
@@ -358,7 +358,7 @@
         width: 4px;
         height: 4px;
         border-radius: 50%;
-        background: #4f46e5;
+        background: var(--lumina-primary-container);
     }
 }
 
@@ -367,29 +367,29 @@
    ==================================================== */
 @media (max-width: 1023px) {
     .calendar-wrapper {
-        border: 1px solid #e2e8f0;
+        border: 1px solid var(--lumina-border);
         border-radius: 14px;
         overflow: hidden;
-        box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
     }
 
     .calendar-grid {
         gap: 1px;
-        background: #e2e8f0;
+        background: var(--lumina-border);
     }
 
     .day-header {
         text-align: center;
         font-weight: 600;
         font-size: 0.75rem;
-        color: #94a3b8;
+        color: var(--lumina-on-surface-muted);
         padding: 0.5rem 0.25rem;
-        background: #f8fafc;
+        background: var(--lumina-card-solid);
         letter-spacing: 0.04em;
     }
 
     .calendar-day {
-        background: white;
+        background: rgba(30, 27, 75, 0.7);
         min-height: 52px;
         padding: 0.3rem 0.25rem;
         display: flex;
@@ -401,22 +401,22 @@
     }
     
     .calendar-day:active {
-        background-color: #f1f5f9;
+        background-color: rgba(145, 126, 255, 0.15);
     }
 
     .calendar-day.today {
-        background: #eef2ff;
+        background: rgba(145, 126, 255, 0.12);
     }
 
     .calendar-day.other-month {
-        background: #f8fafc;
+        background: rgba(255, 255, 255, 0.03);
         opacity: 0.6;
     }
 
     .day-number {
         font-size: 0.75rem;
         font-weight: 500;
-        color: #475569;
+        color: var(--lumina-on-surface-variant);
         width: 24px;
         height: 24px;
         display: flex;
@@ -427,13 +427,13 @@
     }
 
     .calendar-day.today .day-number {
-        background: linear-gradient(135deg, #4f46e5, #7c3aed);
+        background: var(--lumina-gradient);
         color: white;
         font-weight: 700;
     }
 
     .calendar-day.other-month .day-number {
-        color: #cbd5e1;
+        color: rgba(201, 196, 216, 0.35);
     }
 
     .day-tasks {
@@ -454,9 +454,9 @@
         cursor: pointer;
     }
 
-    .cal-red    { background: #ef4444; }
-    .cal-orange { background: #f97316; }
-    .cal-green  { background: #22c55e; }
+    .cal-red    { background: var(--lumina-error); }
+    .cal-orange { background: #f3daff; }
+    .cal-green  { background: var(--lumina-primary-container); }
 }
 
 @media (max-width: 480px) {
@@ -482,7 +482,7 @@
 
 .skeleton-item {
     height: 72px;
-    background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+    background: linear-gradient(90deg, rgba(30, 27, 75, 0.5) 25%, rgba(145, 126, 255, 0.12) 50%, rgba(30, 27, 75, 0.5) 75%);
     background-size: 200% 100%;
     animation: shimmer 1.5s infinite;
     border-radius: 12px;
@@ -499,12 +499,12 @@
     align-items: center;
     gap: 1rem;
     padding: 3rem 1rem;
-    color: #94a3b8;
+    color: var(--lumina-on-surface-muted);
     text-align: center;
 }
 
 .empty-state p {
     font-size: 0.95rem;
-    color: #94a3b8;
+    color: var(--lumina-on-surface-muted);
     margin: 0;
 }

@@ -15,6 +15,10 @@ public class GtdProject : BaseModel
     [Column("description")]
     public string Description { get; set; } = string.Empty;
 
+    /// <summary>GTD : résultat désirable (description claire de la fin du projet).</summary>
+    [Column("outcome")]
+    public string Outcome { get; set; } = string.Empty;
+
     [Column("color")]
     public string Color { get; set; } = "#4f46e5"; // Default Indigo
 

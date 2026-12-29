@@ -35,6 +35,10 @@
                     <textarea @bind="projectModel.Description" placeholder="Détails du projet..."></textarea>
                 </div>
                 <div class="form-group">
+                    <label>Résultat désirable (outcome)</label>
+                    <input type="text" @bind="projectModel.Outcome" placeholder="Ex: Avoir un site web professionnel en ligne" />
+                </div>
+                <div class="form-group">
                     <label>Couleur</label>
                     <input type="color" @bind="projectModel.Color" />
                 </div>
@@ -56,6 +60,9 @@
             {
                 @foreach (var p in projects)
                 {
+                    var projectTasks = allTasks?.Where(t => t.ProjectId == p.Id && t.Status == GtdStatus.NextAction).Count() ?? 0;
+                    var hasNoNextAction = projectTasks == 0 && p.Status == GtdStatus.NextAction;
+                    
                     <div class="card" style="--accent-color: @p.Color; border-left: 4px solid var(--accent-color);">
                         <div class="card-top">
                             <svg class="card-title-icon" xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" style="color: var(--accent-color);">
@@ -71,7 +78,20 @@
                                 <path d="M12 22V12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.5" />
                             </svg>
                             <h4 class="project-title">@p.Name</h4>
+                            @if (hasNoNextAction)
+                            {
+                                <span class="badge-no-action" title="Ce projet n'a aucune prochaine action définie">⚠️</span>
+                            }
                         </div>
+
+                        <!-- Outcome (résultat désirable) -->
+                        @if (!string.IsNullOrWhiteSpace(p.Outcome))
+                        {
+                            <p class="project-outcome">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
+                                @p.Outcome
+                            </p>
+                        }
 
                         <!-- Description -->
                         @if (!string.IsNullOrWhiteSpace(p.Description))
@@ -108,7 +128,7 @@
     {
         <!-- ===== VUE DÉTAIL PROJET : TÂCHES LIÉES ===== -->
         <div class="project-detail-view">
-            <div class="detail-header" style="background: linear-gradient(135deg, @selectedProject.Color 0%, #0f172a 100%);">
+            <div class="detail-header" style="background: linear-gradient(135deg, @selectedProject.Color 0%, #12121F 100%); box-shadow: 0 8px 32px rgba(0,0,0,0.35);">
                 <button class="btn-back" @onclick="CloseProjectView">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
                     Retour aux projets
@@ -244,6 +264,7 @@
             Id = project.Id,
             Name = project.Name,
             Description = project.Description,
+            Outcome = project.Outcome,
             Color = project.Color,
             Status = project.Status,
             OwnerId = project.OwnerId

@@ -147,6 +147,14 @@ public class AuthService
                 {
                     CurrentUserId = parsedId;
                 }
+                // Restaurer aussi le nom d'utilisateur : sinon après un rechargement
+                // de page, CurrentUser reste null (notamment en mode demo) et l'app
+                // rebascule sur l'écran de connexion alors qu'un utilisateur est persisté.
+                var savedUserName = await _sessionStorage.GetItemAsync("gtd_user");
+                if (string.IsNullOrEmpty(CurrentUser) && !string.IsNullOrEmpty(savedUserName))
+                {
+                    CurrentUser = savedUserName;
+                }
                 NotifyAuthenticationStateChanged();
             }
 
@@ -339,9 +347,14 @@ public class AuthService
         if (DemoCredentials.TryGetValue(username, out var expectedPassword) && expectedPassword == password)
         {
             CurrentUser = username;
+            
+            // En mode demo, on utilise un GUID fixe pour simuler un utilisateur authentifié
+            // Cela permet aux services de fonctionner (tests UI sans backend Supabase)
+            CurrentUserId = Guid.Parse("00000000-0000-0000-0000-000000000001");
             try
             {
                 await _sessionStorage.SetItemAsync("gtd_user", username);
+                await _sessionStorage.SetItemAsync("gtd_user_id", CurrentUserId.ToString());
             }
             catch { }
             NotifyAuthenticationStateChanged();

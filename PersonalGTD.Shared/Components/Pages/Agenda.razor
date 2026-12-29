@@ -5,6 +5,7 @@
 @inject IProjectService ProjectService
 @inject IContextService ContextService
 @inject NotificationService NotificationService
+@inject NavigationManager NavigationManager
 
 <PageTitle>Agenda - Mon organiseur</PageTitle>
 
@@ -12,6 +13,42 @@
     <div class="page-header">
         <h2 class="page-title">Agenda</h2>
         <p class="page-subtitle">Gérez vos tâches planifiées à une date précise.</p>
+    </div>
+
+    @if (activeTab == AgendaTab.Window && windowLabel != null)
+    {
+        <div class="agenda-window-banner">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            <span>Fenêtre : <strong>@windowLabel</strong></span>
+            <a class="agenda-window-link" href="/agenda?from=0">2 prochaines semaines →</a>
+            <button class="agenda-window-close" @onclick="() => SetActiveTab(AgendaTab.Calendar)" aria-label="Quitter la fenêtre">✕</button>
+        </div>
+    }
+    else if (windowFromDays == null)
+    {
+        <div class="agenda-window-links">
+            <a class="agenda-window-link" href="/agenda?from=-14">← 2 dernières semaines</a>
+            <a class="agenda-window-link" href="/agenda?from=0">2 prochaines semaines →</a>
+        </div>
+    }
+
+    <div class="agenda-context-bar">
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+        <label for="agenda-context-filter">Contexte :</label>
+        <select id="agenda-context-filter" class="agenda-context-select" value="@selectedContextId" @onchange="OnContextFilterChanged">
+            <option value="">Tous</option>
+            @if (contexts != null)
+            {
+                @foreach (var ctx in contexts)
+                {
+                    <option value="@ctx.Id" selected="@(selectedContextId == ctx.Id)">@ctx.Name</option>
+                }
+            }
+        </select>
+        @if (selectedContextId != null)
+        {
+            <button class="agenda-context-clear" @onclick="ClearContextFilter" aria-label="Réinitialiser le filtre">✕</button>
+        }
     </div>
 
     <div class="tabs-container">
@@ -124,14 +161,78 @@
     private AgendaTab activeTab = AgendaTab.Calendar;
     private Guid? highlightedTaskId = null;
 
-    private enum AgendaTab { Calendar, Overdue, Today, Upcoming }
+    // Fenêtre de dates optionnelle (paramètre URL ?from=-14 ou ?from=+14),
+    // utilisée notamment par la revue hebdomadaire (« 2 dernières semaines »).
+    private int? windowFromDays = null;
+    private int? windowToDays = null;
+    private string? windowLabel = null;
+
+    // Filtre par contexte (GTD : « en ville → je regarde la liste Ville »).
+    // Persisté dans l'URL (?ctx=<guid>) pour survivre aux navigations.
+    private Guid? selectedContextId = null;
+
+    private enum AgendaTab { Calendar, Overdue, Today, Upcoming, Window }
 
     protected override async Task OnInitializedAsync()
     {
         NotificationService.ClearAgendaNotifications();
+        ParseWindowParameter();
+        ParseContextParameter();
         projects = await ProjectService.GetProjectsAsync();
         contexts = await ContextService.GetContextsAsync();
         await LoadTasksAsync();
+    }
+
+    private void ParseContextParameter()
+    {
+        var uri = new Uri(NavigationManager.Uri);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        var ctxRaw = query["ctx"];
+        if (string.IsNullOrWhiteSpace(ctxRaw)) return;
+        if (Guid.TryParse(ctxRaw.Trim(), out var parsed))
+            selectedContextId = parsed;
+    }
+
+    private async Task OnContextFilterChanged(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString();
+        selectedContextId = string.IsNullOrWhiteSpace(raw) ? null : (Guid.TryParse(raw, out var g) ? g : null);
+        FilterTasks();
+        var baseUri = NavigationManager.Uri.Split('?')[0];
+        var url = baseUri;
+        var qs = new List<string>();
+        if (windowFromDays.HasValue) qs.Add($"from={windowFromDays.Value}");
+        if (selectedContextId.HasValue) qs.Add($"ctx={selectedContextId.Value}");
+        if (qs.Count > 0) url += "?" + string.Join("&", qs);
+        NavigationManager.NavigateTo(url);
+    }
+
+    private async Task ClearContextFilter()
+    {
+        selectedContextId = null;
+        FilterTasks();
+        var baseUri = NavigationManager.Uri.Split('?')[0];
+        var qs = new List<string>();
+        if (windowFromDays.HasValue) qs.Add($"from={windowFromDays.Value}");
+        var url = qs.Count > 0 ? baseUri + "?" + string.Join("&", qs) : baseUri;
+        NavigationManager.NavigateTo(url);
+    }
+
+    private void ParseWindowParameter()
+    {
+        var uri = new Uri(NavigationManager.Uri);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        var fromRaw = query["from"];
+        if (string.IsNullOrWhiteSpace(fromRaw)) return;
+
+        if (!int.TryParse(fromRaw.Trim(), out var from)) return;
+
+        var fromDay = DateTime.Now.Date.AddDays(from);
+        var toDay = DateTime.Now.Date.AddDays(from + 14);
+        windowFromDays = from;
+        windowToDays = from + 14;
+        windowLabel = $"{fromDay:dd MMM} → {toDay:dd MMM yyyy}";
+        activeTab = AgendaTab.Window;
     }
 
     private async Task LoadTasksAsync()
@@ -160,12 +261,25 @@
         
         var today = DateTime.Now.Date;
 
+        // Filtre contexte appliqué à tous les onglets (y compris le calendrier via allAgendaTasks)
+        var scoped = allAgendaTasks;
+        if (selectedContextId.HasValue)
+            scoped = scoped.Where(t => t.ContextId == selectedContextId.Value);
+
         if (activeTab == AgendaTab.Overdue)
-            tasks = allAgendaTasks.Where(t => t.DueDate!.Value.Date < today).OrderBy(t => t.DueDate);
+            tasks = scoped.Where(t => t.DueDate!.Value.Date < today).OrderBy(t => t.DueDate);
         else if (activeTab == AgendaTab.Today)
-            tasks = allAgendaTasks.Where(t => t.DueDate!.Value.Date == today);
+            tasks = scoped.Where(t => t.DueDate!.Value.Date == today);
         else if (activeTab == AgendaTab.Upcoming)
-            tasks = allAgendaTasks.Where(t => t.DueDate!.Value.Date > today).OrderBy(t => t.DueDate);
+            tasks = scoped.Where(t => t.DueDate!.Value.Date > today).OrderBy(t => t.DueDate);
+        else if (activeTab == AgendaTab.Window && windowFromDays.HasValue && windowToDays.HasValue)
+        {
+            var from = DateTime.Now.Date.AddDays(windowFromDays.Value);
+            var to = DateTime.Now.Date.AddDays(windowToDays.Value);
+            tasks = scoped
+                .Where(t => t.DueDate!.Value.Date >= from && t.DueDate!.Value.Date <= to)
+                .OrderBy(t => t.DueDate);
+        }
     }
 
     private async Task HandleTaskUpdated(GtdItem task)
@@ -209,7 +323,10 @@
     private IEnumerable<GtdItem> GetTasksForDate(DateTime date)
     {
         if (allAgendaTasks == null) return Enumerable.Empty<GtdItem>();
-        return allAgendaTasks.Where(t => t.DueDate!.Value.Date == date.Date);
+        var scoped = selectedContextId.HasValue
+            ? allAgendaTasks.Where(t => t.ContextId == selectedContextId.Value)
+            : allAgendaTasks;
+        return scoped.Where(t => t.DueDate!.Value.Date == date.Date);
     }
 
     private string GetTaskColorClass(GtdItem task)

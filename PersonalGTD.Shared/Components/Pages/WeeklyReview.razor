@@ -1,7 +1,8 @@
 @page "/weekly-review"
+@using PersonalGTD.Shared.Models
 @inject PersonalGTD.Shared.Services.ReviewStateService ReviewState
-@inject IJSRuntime JS
-@inject PersonalGTD.Shared.Services.AuthService AuthService
+@inject PersonalGTD.Shared.Services.IProjectService ProjectService
+@inject PersonalGTD.Shared.Services.ITaskService TaskService
 @implements IDisposable
 
 <PageTitle>Revue Hebdomadaire - Mon organiseur</PageTitle>
@@ -53,6 +54,35 @@
             @foreach (var step in updateSteps)
             {
                 <ReviewStep Step="step" OnToggle="() => ToggleStep(step)" />
+
+                @if (step.Title == "Passer en revue les Projets" && projectsLoaded)
+                {
+                    <div class="project-review-panel">
+                        @if (activeProjects.Count == 0)
+                        {
+                            <p class="project-review-empty">Aucun projet actif — rien à vérifier. 🎉</p>
+                        }
+                        else
+                        {
+                            <div class="project-review-list">
+                                @foreach (var pr in projectReviews)
+                                {
+                                    <div class="project-review-item @(pr.HasNextAction ? "ok" : "alert")">
+                                        <span class="project-review-name">@pr.Name</span>
+                                        @if (pr.HasNextAction)
+                                        {
+                                            <span class="project-review-status ok" title="@pr.NextActionCount prochaine(s) action(s)">✓ @pr.NextActionCount action@(pr.NextActionCount > 1 ? "s" : "")</span>
+                                        }
+                                        else
+                                        {
+                                            <a class="project-review-status alert" href="/next-actions" title="Créer une prochaine action pour ce projet">⚠️ Aucune action — en créer une</a>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
             }
         </div>
     }
@@ -109,7 +139,9 @@
             Icon = "🗓️",
             Description = "Regarder les deux semaines passées (pour voir si des actions n'ont pas été suivies d'effet) et les deux semaines à venir (pour anticiper la préparation).",
             Link = "/agenda",
-            LinkLabel = "Ouvrir l'Agenda"
+            LinkLabel = "Ouvrir l'Agenda",
+            SecondaryLink = "/agenda?from=-14",
+            SecondaryLinkLabel = "2 dernières semaines"
         },
         new("Passer en revue les Projets")
         {
@@ -145,7 +177,38 @@
         },
     };
 
+    private List<GtdProject> activeProjects = new();
+    private List<(string Name, bool HasNextAction, int NextActionCount)> projectReviews = new();
+    private bool projectsLoaded;
+
     private void SetTab(ReviewTab tab) => activeTab = tab;
+
+    /// <summary>Charge les projets actifs et calcule leur statut « prochaine action ».</summary>
+    private async Task LoadProjectReviewsAsync()
+    {
+        try
+        {
+            var projects = await ProjectService.GetProjectsAsync();
+            var tasks = await TaskService.GetItemsAsync();
+            var taskList = tasks?.ToList() ?? new List<GtdItem>();
+
+            activeProjects = projects
+                .Where(p => p.Status == GtdStatus.NextAction)
+                .OrderBy(p => p.Name)
+                .ToList();
+
+            projectReviews = activeProjects.Select(p =>
+            {
+                var count = taskList.Count(t => t.ProjectId == p.Id && t.Status == GtdStatus.NextAction);
+                return (p.Name, count > 0, count);
+            }).ToList();
+            projectsLoaded = true;
+        }
+        catch
+        {
+            projectsLoaded = false;
+        }
+    }
 
     private Action? _autoResetHandler;
 
@@ -160,73 +223,40 @@
         if (firstRender)
         {
             await LoadStateAsync();
+            await LoadProjectReviewsAsync();
             StateHasChanged();
         }
     }
 
-    private async Task SaveStateAsync()
+    /// <summary>Persiste l'état des étapes côté serveur (table review_state, RLS).</summary>
+    private async Task SaveStepsToServerAsync()
     {
-        var stepStates = AllSteps.Select(s => s.Done).ToArray();
-        var json = System.Text.Json.JsonSerializer.Serialize(stepStates);
-        var user = AuthService.CurrentUser ?? "unknown";
-        await JS.InvokeVoidAsync("localStorage.setItem", $"gtd-weekly-steps-{user}", json);
-
-        if (ReviewState.IsReviewDoneThisWeek)
-            await JS.InvokeVoidAsync("localStorage.setItem", $"gtd-review-done-at-{user}", DateTime.Now.ToString("o"));
-        else
-            await JS.InvokeVoidAsync("localStorage.removeItem", $"gtd-review-done-at-{user}");
+        await ReviewState.SaveStepsAsync(AllSteps.Select(s => s.Done).ToArray());
     }
 
     private async Task LoadStateAsync()
     {
-        var user = AuthService.CurrentUser ?? "unknown";
-        // Load step states
-        var json = await JS.InvokeAsync<string?>("localStorage.getItem", $"gtd-weekly-steps-{user}");
-        if (!string.IsNullOrEmpty(json))
-        {
-            var stepStates = System.Text.Json.JsonSerializer.Deserialize<bool[]>(json);
-            if (stepStates != null)
-            {
-                var allSteps = AllSteps;
-                for (int i = 0; i < Math.Min(stepStates.Length, allSteps.Count); i++)
-                    allSteps[i].Done = stepStates[i];
-            }
-        }
-
-        // Load review done timestamp
-        var doneAt = await JS.InvokeAsync<string?>("localStorage.getItem", $"gtd-review-done-at-{user}");
-        if (!string.IsNullOrEmpty(doneAt) && DateTime.TryParse(doneAt, out var dt))
-        {
-            // Re-apply to service only if still valid (after last Friday 16:00)
-            if (dt >= ReviewStateService.GetLastReviewTrigger())
-            {
-                ReviewState.MarkReviewDone();
-                return;
-            }
-        }
-        
-        // If no valid timestamp is found, ensure the state is reset
-        ReviewState.ResetReview();
+        // Chargement serveur : done_at + étapes cochées (avec auto-reset hebdo).
+        await ReviewState.LoadAsync();
+        var serverSteps = ReviewState.StepsDone;
+        for (int i = 0; i < Math.Min(serverSteps.Length, AllSteps.Count); i++)
+            AllSteps[i].Done = serverSteps[i];
     }
 
     private async Task HandleAutoReset()
     {
-        var user = AuthService.CurrentUser ?? "unknown";
         foreach (var step in AllSteps)
             step.Done = false;
-        await JS.InvokeVoidAsync("localStorage.removeItem", $"gtd-weekly-steps-{user}");
-        await JS.InvokeVoidAsync("localStorage.removeItem", $"gtd-review-done-at-{user}");
+        // Le reset serveur (done_at + steps) a déjà été appliqué par ReviewState.Tick()
+        // côté cache ; on persiste pour toutes les plateformes.
+        await SaveStepsToServerAsync();
         await InvokeAsync(StateHasChanged);
     }
 
     private async Task ToggleStep(ReviewStepModel step)
     {
         step.Done = !step.Done;
-        if (AllSteps.All(s => s.Done))
-            ReviewState.MarkReviewDone();
-        else
-            ReviewState.ResetReview();
-        await SaveStateAsync();
+        await SaveStepsToServerAsync();
         StateHasChanged();
     }
 
@@ -234,8 +264,7 @@
     {
         foreach (var step in AllSteps)
             step.Done = false;
-        ReviewState.ResetReview();
-        await SaveStateAsync();
+        await ReviewState.ResetReviewAsync();
         StateHasChanged();
     }
 
@@ -243,8 +272,8 @@
     {
         foreach (var step in AllSteps)
             step.Done = true;
-        ReviewState.MarkReviewDone();
-        await SaveStateAsync();
+        await SaveStepsToServerAsync();
+        await ReviewState.MarkReviewDoneAsync();
         StateHasChanged();
     }
 
@@ -261,6 +290,8 @@
         public string? Description { get; set; }
         public string? Link { get; set; }
         public string? LinkLabel { get; set; }
+        public string? SecondaryLink { get; set; }
+        public string? SecondaryLinkLabel { get; set; }
         public bool Done { get; set; } = false;
         public ReviewStepModel(string title) => Title = title;
     }
