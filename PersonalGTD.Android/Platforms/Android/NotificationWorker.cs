@@ -216,9 +216,9 @@ public class NotificationWorker : Worker
         var detail = BuildContextSummary(combined, contexts);
 
         builder.SetContentText(detail.Length > 0 ? detail : header);
-        // Style Inbox pour afficher le détail multi-lignes (max 4 lignes sur l'écran de verrouillage)
+        // Style Inbox : le titre de la notification est déjà posé via builder.SetContentTitle.
+        // NB : InboxStyle n'expose PAS SetContentTitle (seule Notification.Builder le possède).
         var inboxStyle = new global::Android.App.Notification.InboxStyle();
-        inboxStyle.SetContentTitle(header);
         foreach (var line in (detail.Length > 0 ? detail : header).Split('\n'))
             inboxStyle.AddLine(line);
         builder.SetStyle(inboxStyle);

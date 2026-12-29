@@ -22,6 +22,8 @@
 
 ## ✅ Ce qui a été fait (cette session)
 
+- **📊 Point d'état (2026-12-29 20:00 UTC)** : bug /demo corrigé, commité (`e29c5aa`), poussé et **vérifié en production** (`https://AxeDeveloppement.github.io/GTD/?#/demo` → vitrine complète, capture `prod_demo_verified.png`) ; déploiement CI Pages vert.
+- **🐛 Régression CI Android diagnostiquée et corrigée** : la CI « Build Android APK » échouait depuis le commit `70b9fe0` à l'étape « Publish APK (signed) ». Cause (log fourni par l'utilisateur) : [`NotificationWorker.cs`](PersonalGTD.Android/Platforms/Android/NotificationWorker.cs:221) appelait `InboxStyle.SetContentTitle()` — méthode **inexistante** dans l'API Android (seule `Notification.Builder` possède `SetContentTitle` ; `InboxStyle` n'expose que `SetContentTitle`… en réalité aucune). Fix : suppression de l'appel (le titre est déjà posé via `builder.SetContentTitle`), commenté pour éviter la récurrence. Commit + push pour relancer la CI.
 - **🐛 Bug route /demo en prod corrigé (normalisation d'URL avant démarrage Blazor)** : diagnostiqué via bandeau DIAG — cause double :
   1. [`MainLayout.razor`](PersonalGTD.Shared/Components/Layout/MainLayout.razor:105) utilisait `NavigationManager.ToBaseRelativePath()` pour détecter la route demo, qui retourne `?#/demo` (et non `demo`) pour les URL avec query vide devant le hash (`?#/demo`, produites par 404.html GitHub Pages et les liens de partage) → la garde /demo ne se déclenchait jamais. Remplacé par un parsing manuel du fragment (`IsDemoRoute`).
   2. Le Router Blazor WASM ne résout **jamais** les routes en hash (`#/demo`) ni avec query résiduelle — il retombe toujours sur la route par défaut `/`. Cause racine majeure.
