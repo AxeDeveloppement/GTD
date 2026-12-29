@@ -1,0 +1,153 @@
+@page "/demo"
+@layout DemoLayout
+@using PersonalGTD.Shared.Models
+@inject PersonalGTD.Shared.Services.AuthService AuthService
+@inject PersonalGTD.Shared.Services.ITaskService TaskService
+@inject PersonalGTD.Shared.Services.IProjectService ProjectService
+@inject PersonalGTD.Shared.Services.IContextService ContextService
+@inject NavigationManager NavigationManager
+
+<div class="demo-page">
+    <!-- ═══════════ HERO ═══════════ -->
+    <section class="demo-hero">
+        <div class="demo-hero-inner">
+            <div class="demo-badge">🧪 Démo interactive — données 100 % fictives</div>
+            <h1 class="demo-title">Mon organiseur <span class="demo-accent">GTD</span></h1>
+            <p class="demo-subtitle">
+                Application de gestion de tâches selon la méthode <strong>GTD</strong> (David Allen) :
+                capture, clarification, organisation, revues — en Web et sur Android.
+            </p>
+            <p class="demo-subtitle demo-subtitle-secondary">
+                Développée par <strong>Axel — services IT</strong> · Blazor WASM + .NET MAUI + Supabase (RLS multi-utilisateurs) + CI/CD GitHub Actions.
+            </p>
+            <div class="demo-cta-row">
+                <button class="demo-cta demo-cta-primary" @onclick="StartDemo">
+                    Explorer la démo
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                </button>
+                <a class="demo-cta demo-cta-ghost" href="mailto:axel.developpement@gmail.com?subject=Contact%20—%20services%20IT">Me contacter</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ═══════════ CARTES COMPÉTENCES ═══════════ -->
+    <section class="demo-cards">
+        <div class="demo-card">
+            <div class="demo-card-icon">📱</div>
+            <h3>App multi-plateforme</h3>
+            <p>Une seule base de code Blazor : Web (WASM) et Android (MAUI Hybrid), même interface, même logique métier.</p>
+        </div>
+        <div class="demo-card">
+            <div class="demo-card-icon">🔒</div>
+            <h3>Backend sécurisé RLS</h3>
+            <p>Chaque utilisateur ne voit que ses données — Row Level Security Postgres côté Supabase, vérifiée en production.</p>
+        </div>
+        <div class="demo-card">
+            <div class="demo-card-icon">🚀</div>
+            <h3>CI/CD & installable</h3>
+            <p>Déploiement GitHub Pages automatique, APK Android signé en artifact, PWA installable sur mobile.</p>
+        </div>
+    </section>
+
+    <!-- ═══════════ APERÇU APP (si démo démarrée) ═══════════ -->
+    @if (_demoStarted)
+    {
+        <section class="demo-preview">
+            <div class="demo-preview-header">
+                <h2>🧪 Aperçu de l'application — compte demo</h2>
+                <p>Données fictives, modifications possibles (elles ne sont pas enregistrées côté serveur en démo).</p>
+            </div>
+
+            <div class="demo-stats">
+                <div class="demo-stat">
+                    <span class="demo-stat-value">@_tasks.Count()</span>
+                    <span class="demo-stat-label">tâches</span>
+                </div>
+                <div class="demo-stat">
+                    <span class="demo-stat-value">@_tasks.Count(t => t.Status == GtdStatus.Inbox)</span>
+                    <span class="demo-stat-label">à clarifier (Inbox)</span>
+                </div>
+                <div class="demo-stat">
+                    <span class="demo-stat-value">@_projects.Count()</span>
+                    <span class="demo-stat-label">projets</span>
+                </div>
+                <div class="demo-stat">
+                    <span class="demo-stat-value">@_contexts.Count()</span>
+                    <span class="demo-stat-label">contextes</span>
+                </div>
+            </div>
+
+            <div class="demo-task-list">
+                @foreach (var task in _tasks.OrderBy(t => t.Status).Take(8))
+                {
+                    <div class="demo-task-item">
+                        <span class="demo-task-status">@StatusIcon(task.Status)</span>
+                        <span class="demo-task-title">@task.Title</span>
+                        @if (task.EnergyLevel > 0)
+                        {
+                            <span class="demo-task-energy">⚡@task.EnergyLevel</span>
+                        }
+                    </div>
+                }
+            </div>
+
+            <div class="demo-preview-actions">
+                <button class="demo-cta demo-cta-primary" @onclick="OpenFullDemo">
+                    Ouvrir l'application complète
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </button>
+            </div>
+        </section>
+    }
+
+    <!-- ═══════════ FOOTER ═══════════ -->
+    <footer class="demo-footer">
+        <p>© @DateTime.Now.Year Axel — services IT · Application construite avec cette même stack</p>
+    </footer>
+</div>
+
+@code {
+    private bool _demoStarted;
+    private List<GtdItem> _tasks = new();
+    private List<GtdProject> _projects = new();
+    private List<GtdContext> _contexts = new();
+
+    private static string StatusIcon(GtdStatus status) => status switch
+    {
+        GtdStatus.Inbox => "📥",
+        GtdStatus.NextAction => "⚡",
+        GtdStatus.Waiting => "⏳",
+        GtdStatus.Sometime => "🌱",
+        GtdStatus.Done => "✅",
+        GtdStatus.Abandoned => "🗑",
+        _ => "•"
+    };
+
+    private async Task StartDemo()
+    {
+        // Démarre la session demo (même mécanisme que le bouton « demo/demo » de l'écran de connexion).
+        // En build Release (sans DEMO_MODE), StartDemoSessionAsync n'existe pas :
+        // LoginAsync renvoie false et la démo interactive n'est simplement pas lancée —
+        // la vitrine (hero + cartes + contact) reste fonctionnelle.
+        _ = await AuthService.LoginAsync("demo", "demo");
+        _demoStarted = true;
+        try
+        {
+            var tasks = await TaskService.GetItemsAsync();
+            var projects = await ProjectService.GetProjectsAsync();
+            var contexts = await ContextService.GetContextsAsync();
+            _tasks = tasks.ToList();
+            _projects = projects.ToList();
+            _contexts = contexts.ToList();
+        }
+        catch
+        {
+            // Démo non connectée : on affiche juste les stats à zéro, pas bloquant
+        }
+    }
+
+    private void OpenFullDemo()
+    {
+        NavigationManager.NavigateTo("/");
+    }
+}

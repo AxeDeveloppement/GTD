@@ -1,0 +1,12 @@
+@inherits LayoutComponentBase
+
+<!-- Layout public autonome pour /demo : aucune garde d'authentification,
+     pas de sidebar ni de FAB — la page est une vitrine + démo en un clic. -->
+<div class="demo-layout">
+    @Body
+</div>
+
+<div class="demo-banner">
+    🧪 <strong>Mode démo</strong> — données fictives, aucune donnée réelle accessible.
+    <a href="/">Retour à la connexion</a>
+</div>

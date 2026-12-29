@@ -1,0 +1,34 @@
+/* Layout public /demo — autonome, sans garde auth ni chrome applicatif */
+
+.demo-layout {
+    min-height: 100vh;
+    background: var(--bg-primary, #1A1A2E);
+    color: var(--text-primary, #e1e3e4);
+}
+
+/* Bandeau global « mode démo » — visible en bas de page, non intrusif */
+.demo-banner {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 9000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    padding: 0.5rem 1rem;
+    background: rgba(255, 193, 7, 0.15);
+    border-top: 1px solid rgba(255, 193, 7, 0.4);
+    backdrop-filter: blur(8px);
+    color: #ffd54f;
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+.demo-banner a {
+    color: #ffd54f;
+    text-decoration: underline;
+    font-weight: 600;
+}

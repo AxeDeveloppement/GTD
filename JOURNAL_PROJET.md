@@ -144,6 +144,24 @@
 - [ ] Révocation du **token d'accès `sbp_`** utilisé pendant les debugs CLI — Account → Access tokens.
 - [ ] (Optionnel mais recommandé) Rotation de la clé **anon** — elle a transité par des fichiers commits/locaux ; après rotation : mettre à jour les secrets GitHub `SUPABASE_URL`/`SUPABASE_KEY` **et** les constantes par défaut de [`SupabaseConfig.cs`](PersonalGTD.Shared/SupabaseConfig.cs:21).
 
+## 🛍️ Phase 2 — Vitrine services IT (2026-12-29)
+
+### Fait côté code
+
+- **Route publique `/demo`** ([`Demo.razor`](PersonalGTD.Shared/Components/Pages/Demo.razor:1)) : landing page autonome sans garde auth (`@layout DemoLayout`) — hero « Mon organiseur GTD · Développé par Axel — services IT », badge « 🧪 Démo interactive — données 100 % fictives », 3 cartes compétences (multi-plateforme / RLS / CI-CD), CTA « Explorer la démo » + mailto contact. Après clic : aperçu live (stats tâches/Inbox/projets/contextes + top 8 des tâches) puis « Ouvrir l'application complète » → app en session demo.
+- **[`DemoLayout.razor`](PersonalGTD.Shared/Components/Layout/DemoLayout.razor:1)** : layout minimal qui court-circuite la garde auth de [`MainLayout.razor`](PersonalGTD.Shared/Components/Layout/MainLayout.razor:1) + bandeau fixe en bas « 🧪 Mode démo — données fictives, aucune donnée réelle accessible » avec retour connexion.
+- **Session demo sans identifiants** : méthode [`AuthService.StartDemoSessionAsync()`](PersonalGTD.Shared/Services/AuthService.cs:359) extraite (GUID fixe + persistance `gtd_user`/`gtd_user_id`) ; `LoginAsync("demo","demo")` y délègue. Elle appelle aussi `TaskService.ResetDemoOverlay()` pour repartir d'un jeu vierge à chaque nouvelle session.
+- **Démo « vivante »** ([`TaskService.cs`](PersonalGTD.Shared/Services/TaskService.cs:34)) : les écritures demo (ajout / modification / suppression) sont appliquées dans un **overlay en mémoire** fusionné avec la base au read (`MergeDemo`, ensemble `_demoDeletedIds` pour les suppressions). Vérifié en navigateur : ajout → apparaît, suppression d'une tâche overlay ET d'une tâche seed → disparaît, **rien n'est persisté en base** (13 tâches seed intactes côté Supabase après les manipulations).
+- **OG tags / SEO** ([`index.html`](PersonalGTD.Web/wwwroot/index.html:1)) : meta description + Open Graph (type/title/description/url/image) + Twitter card, titre « Mon organiseur — GTD | Axel, services IT » → aperçu LinkedIn soigné au partage.
+- **Gating DEMO_MODE** : `DEMO_MODE` est Debug-only ([`PersonalGTD.Shared.csproj`](PersonalGTD.Shared/PersonalGTD.Shared.csproj:10)). En build Release (CI GitHub Pages), `LoginAsync` demo renvoie `false` → la vitrine `/demo` reste publique mais la démo interactive est désactivée. Pour l'activer en production : définir `DEMO_MODE` dans la config Release de la RCL (les politiques `*_demo_read` suffisent comme garde-fou RLS).
+- **Build Web : 0 erreur**, serveur dev relancé (:5080), parcours complet vérifié au navigateur (landing → démo → app → écritures mémoire → reset au rechargement).
+
+### Reste à faire (hors périmètre code)
+
+- [ ] Point 4 du plan promotion :captures légendées « raconter une histoire » (Inbox, Agenda filtré, revue hebdo) pour LinkedIn.
+- [ ] Décider si la démo interactive doit être activée en Release (voir gating ci-dessus) — la page vitrine fonctionne dans les deux cas.
+- [ ] Publier la page `/demo` sur le site GitHub Pages déployé (aucun changement de config requis, la route est servie par le SPA).
+
 ## ⚠️ Ce qui manque encore
 
 - [x] **Validation par l'utilisateur** : confirmé — « Je reste sur localhost:5080 et je suis connecté ✅ » (2026-12-28 20:34 UTC).
@@ -221,11 +239,11 @@ L'app est déjà un argument commercial (Blazor WASM + MAUI Android + Supabase +
 5. **SEO / partage** : meta tags Open Graph sur [`index.html`](PersonalGTD.Web/wwwroot/index.html:1) pour un lien beau sur LinkedIn ; app installable (manifest + icônes présents) — le dire.
 6. **Garde-fous** : jamais exposer la `service_role` dans le front (l'anon key publique est OK) ; garder la démo isolée des données réelles via la RLS ; **corriger d'abord** [`SupabaseConfig.cs`](PersonalGTD.Shared/SupabaseConfig.cs:1) (env vars inexistantes sur Android → rappels natifs en échec si un client installe l'APK).
 
-### Plan d'exécution proposé (à décider demain)
+### Plan d'exécution — avancement
 
-1. Landing page publique + route `/demo` autonome — 1 séance.
-2. Polish démo : libellés d'actions, écritures simulées, retrait du badge debug.
-3. OG tags + capture « hero » LinkedIn.
-4. Correction SupabaseConfig Android avant distribution de l'APK.
+1. ✅ Landing page publique + route `/demo` autonome — FAIT (voir « 🛍️ Phase 2 » ci-dessus).
+2. ◐ Polish démo : écritures simulées ✅ (démo vivante) ; libellés d'actions + retrait du badge debug restent à faire.
+3. ✅ OG tags ; capture « hero » LinkedIn reste à produire.
+4. ✅ Correction SupabaseConfig Android — FAIT en Phase 1 (défauts compilés + priorité env vars).
 
-**Aucune de ces modifications n'est appliquée** — décision reportée à demain (demande utilisateur 2026-12-29).
+**Restant du plan promotion** : captures légendées LinkedIn (point 4 du plan), libellés d'actions sur les cartes, retrait du badge debug `localhost FIX`, décision Release pour la démo interactive.

@@ -25,6 +25,46 @@ public class TaskService : ITaskService
     // Aucune donnée réelle n'est visible : les politiques owner_id = auth.uid()
     // exigent un JWT, que le compte demo n'a jamais.
     internal static readonly Guid DemoUserId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+
+    // Démo « vivante » : les écritures demo (ajout/modification/suppression) sont
+    // appliquées dans un cache EN MÉMOIRE fusionné avec la base au read.
+    // Le prospect peut interagir pleinement (wizard Inbox, édition d'énergie,
+    // changement de statut) sans rien persister côté serveur.
+    // Réinitialisé à chaque nouvelle session demo (StartDemoSessionAsync).
+    private static List<GtdItem>? _demoOverlay;
+    private static HashSet<Guid>? _demoDeletedIds;
+
+    internal static void ResetDemoOverlay()
+    {
+        _demoOverlay = null;
+        _demoDeletedIds = null;
+    }
+
+    private static List<GtdItem> DemoOverlay
+    {
+        get
+        {
+            _demoOverlay ??= new List<GtdItem>();
+            return _demoOverlay;
+        }
+    }
+
+    /// <summary>Fusion base + overlay démo (l'overlay prime, par Id).</summary>
+    private static List<GtdItem> MergeDemo(IEnumerable<GtdItem> baseItems)
+    {
+        var deleted = _demoDeletedIds ?? new HashSet<Guid>();
+        var merged = baseItems.Where(t => !deleted.Contains(t.Id)).ToList();
+        foreach (var overlayItem in DemoOverlay)
+        {
+            if (deleted.Contains(overlayItem.Id)) continue;
+            var index = merged.FindIndex(t => t.Id == overlayItem.Id);
+            if (index >= 0) merged[index] = overlayItem;
+            else merged.Add(overlayItem);
+        }
+        return merged
+            .OrderByDescending(t => t.CreatedAt)
+            .ToList();
+    }
 #endif
 
     public async Task<IEnumerable<GtdItem>> GetItemsAsync()
@@ -39,10 +79,10 @@ public class TaskService : ITaskService
 #if DEMO_MODE
         if (_authService.CurrentUserId == DemoUserId)
         {
-            return response.Models
+            return MergeDemo(response.Models
                 .Where(t => t.OwnerId == DemoUserId)
                 .OrderByDescending(t => t.CreatedAt)
-                .ToList();
+                .ToList());
         }
 #endif
         return response.Models;
@@ -59,8 +99,15 @@ public class TaskService : ITaskService
     {
         if (_authService.CurrentUserId == null) return;
 #if DEMO_MODE
-        // Insertion refusée par la RLS pour demo (pas de JWT) : on ignore silencieusement.
-        if (_authService.CurrentUserId == DemoUserId) return;
+        // Démo vivante : insertion dans l'overlay mémoire (la RLS refuserait l'INSERT).
+        if (_authService.CurrentUserId == DemoUserId)
+        {
+            if (item.Id == Guid.Empty) item.Id = Guid.NewGuid();
+            item.OwnerId = DemoUserId;
+            if (item.CreatedAt == default) item.CreatedAt = DateTime.UtcNow;
+            DemoOverlay.Add(item);
+            return;
+        }
 #endif
         item.OwnerId = _authService.CurrentUserId;
         await _supabase.From<GtdItem>().Insert(item);
@@ -70,7 +117,15 @@ public class TaskService : ITaskService
     {
         if (_authService.CurrentUserId == null) return;
 #if DEMO_MODE
-        if (_authService.CurrentUserId == DemoUserId) return;
+        // Démo vivante : mise à jour dans l'overlay (la RLS refuserait l'UPDATE).
+        if (_authService.CurrentUserId == DemoUserId)
+        {
+            if (item.OwnerId == null) item.OwnerId = DemoUserId;
+            var index = DemoOverlay.FindIndex(t => t.Id == item.Id);
+            if (index >= 0) DemoOverlay[index] = item;
+            else DemoOverlay.Add(item);
+            return;
+        }
 #endif
         item.OwnerId = _authService.CurrentUserId;
         // La RLS empêche la modification d'une ligne appartenant à un autre utilisateur.
@@ -84,7 +139,14 @@ public class TaskService : ITaskService
     {
         if (_authService.CurrentUserId == null) return;
 #if DEMO_MODE
-        if (_authService.CurrentUserId == DemoUserId) return;
+        // Démo vivante : suppression simulée — l'Id est ajouté à un ensemble
+        // de suppressions que MergeDemo applique aux données de base ET à l'overlay.
+        if (_authService.CurrentUserId == DemoUserId)
+        {
+            (_demoDeletedIds ??= new HashSet<Guid>()).Add(id);
+            DemoOverlay.RemoveAll(t => t.Id == id);
+            return;
+        }
 #endif
         await _supabase.From<GtdItem>().Where(x => x.Id == id).Delete();
     }

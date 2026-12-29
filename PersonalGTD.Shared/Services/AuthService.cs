@@ -346,21 +346,30 @@ public class AuthService
     {
         if (DemoCredentials.TryGetValue(username, out var expectedPassword) && expectedPassword == password)
         {
-            CurrentUser = username;
-            
-            // En mode demo, on utilise un GUID fixe pour simuler un utilisateur authentifié
-            // Cela permet aux services de fonctionner (tests UI sans backend Supabase)
-            CurrentUserId = Guid.Parse("00000000-0000-0000-0000-000000000001");
-            try
-            {
-                await _sessionStorage.SetItemAsync("gtd_user", username);
-                await _sessionStorage.SetItemAsync("gtd_user_id", CurrentUserId.ToString());
-            }
-            catch { }
-            NotifyAuthenticationStateChanged();
+            await StartDemoSessionAsync(username);
             return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// Démarre la session demo SANS identifiants (route publique /demo, vitrine services IT).
+    /// Même effet que LoginAsync("demo","demo") : GUID fixe + persistance session.
+    /// </summary>
+    public async Task StartDemoSessionAsync(string username = "demo")
+    {
+        CurrentUser = username;
+        CurrentUserId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        // Nouvelle session démo → on repart d'un jeu de données vierge :
+        // l'overlay mémoire (démo vivante) ne survit pas au rechargement.
+        TaskService.ResetDemoOverlay();
+        try
+        {
+            await _sessionStorage.SetItemAsync("gtd_user", username);
+            await _sessionStorage.SetItemAsync("gtd_user_id", CurrentUserId.ToString());
+        }
+        catch { }
+        NotifyAuthenticationStateChanged();
     }
 #else
     public Task<bool> LoginAsync(string username, string password)
