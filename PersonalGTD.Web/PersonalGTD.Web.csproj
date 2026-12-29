@@ -21,6 +21,18 @@
     <NoCacheStaticWebAssets Condition="'$(Configuration)'=='Debug'">true</NoCacheStaticWebAssets>
   </PropertyGroup>
 
+  <!-- Le bundle CSS isolation RCL (PersonalGTD.Shared.styles.css) n'est PAS
+       servi par le dev server. On le copie dans wwwroot sous un nom STABLE
+       (bundle-scoped-generated.css) après chaque build via la cible AfterBuild,
+       puis index.html le lie sous css/. Le contenu utilise des sélecteurs
+       [b-xxxx] stables qui correspondent aux éléments rendus. -->
+  <Target Name="CopyScopedCssBundle" AfterTargets="Build">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\PersonalGTD.Shared\obj\$(Configuration)\$(TargetFramework)\scopedcss\bundle\PersonalGTD.Shared.styles.css"
+          DestinationFiles="$(MSBuildProjectDirectory)\wwwroot\css\bundle-scoped-generated.css"
+          SkipUnchangedFiles="false"
+          Condition="Exists('$(MSBuildProjectDirectory)\..\PersonalGTD.Shared\obj\$(Configuration)\$(TargetFramework)\scopedcss\bundle\PersonalGTD.Shared.styles.css')" />
+  </Target>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.0" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.0" PrivateAssets="all" />

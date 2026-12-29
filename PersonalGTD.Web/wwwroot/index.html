@@ -66,6 +66,10 @@
     <!-- CSS partagé : source unique dans PersonalGTD.Shared/wwwroot/css,
          servi par Blazor sous _content/PersonalGTD.Shared/ -->
     <link rel="stylesheet" href="_content/PersonalGTD.Shared/css/app.css" />
+    <!-- Bundle CSS isolation : copie locale (nom stable) générée par la cible
+         CopyScopedCssBundle du csproj depuis PersonalGTD.Shared.styles.css
+         (sélecteurs [b-xxxx] stables correspondant aux éléments rendus). -->
+    <link rel="stylesheet" href="css/bundle-scoped-generated.css" />
     <link rel="stylesheet" href="_content/PersonalGTD.Shared/css/bundle-scoped.css" />
     <link rel="icon" type="image/png" href="favicon.png" />
     <script type="text/javascript">

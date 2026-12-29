@@ -75,6 +75,15 @@
         <MauiAsset Include="..\PersonalGTD.Shared\wwwroot\**" LogicalName="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
 
+    <!-- Bundle CSS isolation : copie (nom stable) du bundle généré de la RCL,
+         même mécanisme que PersonalGTD.Web (cible CopyScopedCssBundle). -->
+    <Target Name="CopyScopedCssBundle" AfterTargets="Build">
+        <Copy SourceFiles="$(MSBuildProjectDirectory)\..\PersonalGTD.Shared\obj\$(Configuration)\$(TargetFramework)\scopedcss\bundle\PersonalGTD.Shared.styles.css"
+              DestinationFiles="$(MSBuildProjectDirectory)\wwwroot\css\bundle-scoped-generated.css"
+              SkipUnchangedFiles="false"
+              Condition="Exists('$(MSBuildProjectDirectory)\..\PersonalGTD.Shared\obj\$(Configuration)\$(TargetFramework)\scopedcss\bundle\PersonalGTD.Shared.styles.css')" />
+    </Target>
+
     <ItemGroup>
         <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.0" />
         <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.0" />

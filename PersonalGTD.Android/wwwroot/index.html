@@ -7,7 +7,10 @@
     <base href="./" />
     <!-- Feuille de styles principale (layout, login, app shell) -->
     <link rel="stylesheet" href="css/app.css" />
-    <!-- Bundle CSS des composants (formulaires .form-card, .form-group, FAB, modales...) -->
+    <!-- Bundle CSS isolation des composants (styles .razor.css avec sélecteurs [b-xxxx]),
+         copié à chaque build par la cible CopyScopedCssBundle du csproj Android -->
+    <link rel="stylesheet" href="css/bundle-scoped-generated.css" />
+    <!-- Bundle legacy (obsolète, conservé vide) -->
     <link rel="stylesheet" href="css/bundle-scoped.css" />
 </head>
   <body>

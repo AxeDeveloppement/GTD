@@ -6,6 +6,18 @@
 # dotenv files
 .env
 
+# Dossier design local (maquettes, exports, ressources non versionsnées)
+design/
+
+# Bundle CSS isolation généré à chaque build (cible CopyScopedCssBundle)
+PersonalGTD.Web/wwwroot/css/bundle-scoped-generated.css
+PersonalGTD.Android/wwwroot/css/bundle-scoped-generated.css
+
+# Captures d'écran de vérification visuelle (ne pas committer)
+*.png
+!PersonalGTD.*/wwwroot/*.png
+!design/**/*.png
+
 # Supabase CLI (état local du projet lié : ne pas committer)
 supabase/.temp/
 supabase/.branches/
