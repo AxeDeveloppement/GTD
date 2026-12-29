@@ -23,19 +23,6 @@
          de sous-chemin résiduel qui ferait échouer la allowlist OAuth. -->
     <base href="/" />
     <script>
-        // Badge de version VISIBLE (localhost uniquement) : permet de vérifier d'un coup d'œil
-        // que la page chargée est bien la dernière build. S'il manque, l'onglet tourne
-        // encore sur une ancienne version / cache.
-        (function () {
-            if (location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-            console.log('[index.html] BUILD v20h31 (fix cache github.io actif)');
-            var badge = document.createElement('div');
-            badge.textContent = 'localhost FIX v20h31';
-            badge.style.cssText = 'position:fixed;bottom:4px;right:4px;z-index:99999;background:#0a7d3a;color:#fff;font:12px monospace;padding:2px 8px;border-radius:4px;opacity:.85;';
-            (document.body || document.documentElement).appendChild(badge);
-        })();
-    </script>
-    <script>
         // Purge du cache de téléchargement Blazor (Cache Storage / localStorage) qui peut
         // servir d'anciennes ressources d'une AUTRE origine (ex. builds github.io) et
         // faire échouer le démarrage (erreur WebAssembly.Module depuis wasm:...).

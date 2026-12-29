@@ -159,8 +159,30 @@
 ### Reste à faire (hors périmètre code)
 
 - [ ] Point 4 du plan promotion :captures légendées « raconter une histoire » (Inbox, Agenda filtré, revue hebdo) pour LinkedIn.
-- [ ] Décider si la démo interactive doit être activée en Release (voir gating ci-dessus) — la page vitrine fonctionne dans les deux cas.
+- [x] Décider si la démo interactive doit être activée en Release → **OUI**, fait en Phase 3 ci-dessous.
 - [ ] Publier la page `/demo` sur le site GitHub Pages déployé (aucun changement de config requis, la route est servie par le SPA).
+
+## ✨ Phase 3 — Polish & démo en Release (2026-12-29)
+
+### Fait côté code
+
+- **Démo interactive activée en Release** ([`PersonalGTD.Shared.csproj`](PersonalGTD.Shared/PersonalGTD.Shared.csproj:10)) : `DEMO_MODE` est désormais défini pour **toutes** les configurations (Condition Debug retirée, commentaire mis à jour). Conséquences assumées :
+  - La vitrine `/demo` propose la démo interactive en production (avant : vitrine seule).
+  - L'écran de connexion Web embarque l'encart « démo » (`FillDemo`) en prod — cohérent avec l'intention vitrine.
+  - L'APK Android Release embarque aussi le mode démo.
+  - Garde-fous inchangés : RLS `*_demo_read` = lecture seule côté serveur ; overlay démo-vivante 100 % mémoire.
+- **Badge debug retiré** ([`index.html`](PersonalGTD.Web/wwwroot/index.html:25)) : suppression de l'IIFE « localhost FIX v20h31 » (badge vert + console.log). Le script de purge de cache localhost est conservé.
+- **Icônes muettes labélisées** (`aria-label` dynamique + `aria-hidden` sur les SVG décoratifs) :
+  - [`Projects.razor`](PersonalGTD.Shared/Components/Pages/Projects.razor:104) : voir tâches / réalisé / abandonner / modifier / supprimer → « … le projet *Nom* ».
+  - [`Contexts.razor`](PersonalGTD.Shared/Components/Pages/Contexts.razor:82) : voir tâches / modifier / supprimer → « … le contexte *Nom* ».
+  - [`TaskItemCard.razor`](PersonalGTD.Shared/Components/TaskItemCard.razor:126) : détails / supprimer → « … la tâche *Titre* ».
+- **Builds vérifiés** : Debug **et** Release → 0 erreur (6 avertissements préexistants : NU1903 ×4, CS8604, CS8602). Navigateur : badge absent sur `/demo`, aria-labels présents sur `/projects` et les cartes tâches.
+
+### Reste à faire (hors périmètre code)
+
+- [ ] Captures légendées LinkedIn (point 4 du plan promotion) — action utilisateur.
+- [ ] Rotation des secrets exposés (Phase 1) — action utilisateur sur le dashboard Supabase.
+- [ ] Vérifier le déploiement CI après merge : la page `#/demo` du site GitHub Pages doit proposer la démo interactive.
 
 ## ⚠️ Ce qui manque encore
 
@@ -242,8 +264,8 @@ L'app est déjà un argument commercial (Blazor WASM + MAUI Android + Supabase +
 ### Plan d'exécution — avancement
 
 1. ✅ Landing page publique + route `/demo` autonome — FAIT (voir « 🛍️ Phase 2 » ci-dessus).
-2. ◐ Polish démo : écritures simulées ✅ (démo vivante) ; libellés d'actions + retrait du badge debug restent à faire.
+2. ✅ Polish démo : écritures simulées (démo vivante), libellés d'actions accessibles, badge debug retiré, démo interactive activée en Release — FAIT (Phase 3).
 3. ✅ OG tags ; capture « hero » LinkedIn reste à produire.
 4. ✅ Correction SupabaseConfig Android — FAIT en Phase 1 (défauts compilés + priorité env vars).
 
-**Restant du plan promotion** : captures légendées LinkedIn (point 4 du plan), libellés d'actions sur les cartes, retrait du badge debug `localhost FIX`, décision Release pour la démo interactive.
+**Restant du plan promotion** : captures légendées LinkedIn (point 4 du plan, action utilisateur) + vérification du déploiement CI après merge.
