@@ -90,15 +90,62 @@
             (document.body || document.documentElement).appendChild(bar);
         }
 
-        // SPA Redirect Handler for GitHub Pages
+        // ═══════════ SPA ROUTING — URLs BASED PATH (compat GitHub Pages) ═══════════
+        // GitHub Pages ne sert AUCUNE route inconnue : /GTD/demo ou /GTD/?/demo tombent
+        // en 404 avant que Blazor démarre. 404.html renvoie donc vers "/GTD/?/<route>"
+        // (query encodée). Ici-dessous, on décode TOUTES ces formes en PATH-based
+        // (/GTD/<route>) AVANT le démarrage de Blazor — le routage par path est le seul
+        // fiable en WASM ; les routes hash ne sont jamais résolues par le Router ici.
+        // NB : l'URL "nettoyée" n'est jamais rechargée par le serveur (replaceState
+        // + navigation SPA) ; un F5 sur /GTD/demo retomberait sur 404.html qui reboucle
+        // ici — le routage reste donc correct.
         (function(l) {
-            if (l.search[1] === '/' ) {
-                var decoded = l.search.slice(1).split('&').map(function(s) { 
-                    return s.replace(/~and~/g, '&') 
-                }).join('?');
-                window.history.replaceState(null, null,
-                    l.pathname.slice(0, -1) + decoded + l.hash
-                );
+            // Ne PAS toucher aux fragments OAuth (access_token, error, code) :
+            // Supabase les lit après démarrage de Blazor.
+            if (l.hash.indexOf('access_token=') !== -1 || l.hash.indexOf('error=') !== -1 || l.search.indexOf('code=') !== -1) {
+                return;
+            }
+            var base = l.pathname.replace(/[^\/]*$/, ''); // "/GTD/" sur Pages, "/" en local
+
+            // Formes avec query "?/..." :
+            //  a) "/GTD/?/demo"          → 404.html (deep link prod)        → "/GTD/demo"
+            //  b) "/GTD/?/demo#/projects"→ 404.html + hash legacy          → "/GTD/demo" (le path gagne)
+            //  c) "/GTD/?#/demo"         → lien partage / "?#" collé        → "/GTD/demo"
+            if (l.search.length > 1) {
+                var route = '';
+                if (l.search[1] === '/') {
+                    // Cas a/b : la query encode la route ("/demo" ou "/demo~/...").
+                    var decoded = l.search.slice(1).split('&').map(function(s) {
+                        return s.replace(/~and~/g, '&');
+                    }).join('?');
+                    // On ne garde que la partie PATH (avant un éventuel "?query"
+                    // ou "#hash" residuel dans la query decodee).
+                    route = decoded.split('?')[0].split('#')[0];
+                } else if (l.search[1] === '#') {
+                    // Cas c : query vide + route dans le hash.
+                    route = l.hash.slice(1);
+                }
+                if (route.length > 0) {
+                    window.history.replaceState(null, null,
+                        base + route.replace(/^\/+/, ''));
+                    return;
+                }
+                // Query restante (ex. "?code=..." OAuth) : on nettoie pour ne pas
+                // perturber le Router, l'état OAuth étant déjà capturé par index.html.
+                if (l.search === '?') {
+                    window.history.replaceState(null, null, base);
+                }
+                return;
+            }
+
+            // URL "propre" "/GTD/#/route" (hash legacy) : le Router ne resout pas
+            // les routes hash → on convertit le hash en path.
+            if (l.hash.length > 1 && l.hash[1] === '/') {
+                var frag = l.hash.slice(1);
+                if (frag.indexOf('access_token=') === -1) {
+                    window.history.replaceState(null, null,
+                        base + frag.replace(/^\/+/, ''));
+                }
             }
         }(window.location))
     </script>

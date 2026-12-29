@@ -42,8 +42,10 @@
 
         // Sur Android Hybrid, l'URI initiale est "blazor:///" ou similaire.
         // Rediriger proprement vers "/" sans bloquer le rendu du Router.
-        if (string.IsNullOrEmpty(uri) || uri == NavigationManager.BaseUri ||
-            uri.TrimEnd('/') == NavigationManager.BaseUri.TrimEnd('/') ||
+        // NB : NE PAS rediriger quand uri == BaseUri ! Une URI "http://host/#/demo" a un
+        // BaseUri normalisé égal à "http://host/" — la redirection écrasait le hash et
+        // ramenait tout sur "/" (bug de la route /demo en prod).
+        if (string.IsNullOrEmpty(uri) ||
             uri.StartsWith("blazor://"))
         {
             Console.WriteLine("[Routes] Redirecting to /");

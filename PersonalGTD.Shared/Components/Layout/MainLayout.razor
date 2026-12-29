@@ -9,7 +9,15 @@
 
 <AuthListener />
 
-@if (!isReady)
+@if (AuthService.CurrentUser == null && IsDemoRoute)
+{
+    @* Route publique /demo (vitrine services IT) : rendue sans garde d'authentification,
+       y compris au premier chargement direct (ex. GitHub Pages 404.html → ?#/demo).
+       Un visiteur connecté qui ouvre /demo reste sur la vitrine tant qu'il ne clique pas
+       « Explorer la démo » (il devra alors se déconnecter pour accéder à l'app). *@
+    @Body
+}
+else if (!isReady)
 {
     <div style="display:flex; flex-direction:column; justify-content:center; align-items:center; height:100vh; background-color: #1A1A2E; color: #e1e3e4; gap: 1.5rem;">
         <div class="loading-spinner"></div>
@@ -89,6 +97,30 @@ else
     private bool isReady;
     private bool isSidebarOpen;
 
+    /// <summary>
+    /// Route publique /demo : toujours accessible, sans garde d'authentification.
+    /// NB : on teste le FRAGMENT de l'URI et non ToBaseRelativePath(), qui est trompeur
+    /// pour les URL avec query avant le hash (ex. "http://host/?#/demo" → rel="?#/demo").
+    /// </summary>
+    private bool IsDemoRoute
+    {
+        get
+        {
+            var uri = NavigationManager.Uri;
+            var hashIdx = uri.IndexOf('#');
+            if (hashIdx >= 0)
+            {
+                var fragment = uri[(hashIdx + 1)..];
+                var qIdx = fragment.IndexOf('?');
+                if (qIdx >= 0) fragment = fragment[..qIdx];
+                return fragment.TrimStart('/').StartsWith("demo", StringComparison.OrdinalIgnoreCase);
+            }
+            return NavigationManager.ToBaseRelativePath(uri)
+                .TrimStart('/')
+                .StartsWith("demo", StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
     /// <summary>Affiche uniquement la partie locale de l'email (avant le @) pour un titre court et élégant.</summary>
     private string? DisplayUser => string.IsNullOrEmpty(AuthService.CurrentUser)
         ? null
@@ -100,7 +132,13 @@ else
     protected override void OnInitialized()
     {
         AuthService.OnAuthStateChanged += HandleAuthStateChanged;
-        
+
+        // NB : la normalisation des URLs legacy "?#/route" et "#/route" est faite
+        // AVANT le démarrage de Blazor dans wwwroot/index.html (conversions vers des
+        // URLs path-based, seul format que résout le Router en WASM + GitHub Pages).
+        // Aucune normalisation ici : un NavigateTo pendant OnInitialized du layout
+        // s'exécuterait APRÈS la résolution de route (trop tard) et peut boucler.
+
         // Ne JAMAIS bloquer le rendu avec l'initialisation Supabase.
         // Sur Android, _supabase.InitializeAsync() peut se bloquer indéfiniment
         // et empêcher le premier rendu Blazor, laissant l'app figée sur

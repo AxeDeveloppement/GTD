@@ -10,7 +10,9 @@
 }
 else
 {
-    <Router AppAssembly="@typeof(App).Assembly" AdditionalAssemblies="new[] { typeof(PersonalGTD.Shared.Components.Pages.Home).Assembly }">
+    @* AppAssembly = PersonalGTD.Shared (les pages y vivent). Les pages doivent être
+       PUBLIQUES (internal par défaut dans les RCL) pour que le Router les voie. *@
+    <Router AppAssembly="typeof(PersonalGTD.Shared.Components.Pages.Home).Assembly">
         <Found Context="routeData">
             <RouteView RouteData="@routeData" DefaultLayout="@typeof(PersonalGTD.Shared.Components.Layout.MainLayout)" />
             <FocusOnNavigate RouteData="@routeData" Selector="h1" />
