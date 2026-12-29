@@ -126,10 +126,9 @@
     private async Task StartDemo()
     {
         // Démarre la session demo (même mécanisme que le bouton « demo/demo » de l'écran de connexion).
-        // En build Release (sans DEMO_MODE), StartDemoSessionAsync n'existe pas :
-        // LoginAsync renvoie false et la démo interactive n'est simplement pas lancée —
-        // la vitrine (hero + cartes + contact) reste fonctionnelle.
-        _ = await AuthService.LoginAsync("demo", "demo");
+        // DEMO_MODE est désormais défini dans toutes les configurations :
+        // la session démo démarre en 1 clic via StartDemoSessionAsync.
+        await AuthService.StartDemoSessionAsync();
         _demoStarted = true;
         try
         {

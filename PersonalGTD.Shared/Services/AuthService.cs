@@ -331,30 +331,11 @@ public class AuthService
         }
     }
 
-#if DEMO_MODE
-    // CRIT-03: Demo credentials conditionnés — actif uniquement en build DEMO_MODE
-    private static readonly Dictionary<string, string> DemoCredentials = new()
-    {
-        { "Dounette", "Axel" },
-        { "Axel", "Dounette" },
-        { "demo", "demo" },
-    };
-#endif
-
-#if DEMO_MODE
-    public async Task<bool> LoginAsync(string username, string password)
-    {
-        if (DemoCredentials.TryGetValue(username, out var expectedPassword) && expectedPassword == password)
-        {
-            await StartDemoSessionAsync(username);
-            return true;
-        }
-        return false;
-    }
-
+    // DEMO_MODE est défini dans toutes les configurations (csproj) : la session
+    // demo démarre en 1 clic, sans identifiants (route /demo + bouton « Accès démo »).
     /// <summary>
     /// Démarre la session demo SANS identifiants (route publique /demo, vitrine services IT).
-    /// Même effet que LoginAsync("demo","demo") : GUID fixe + persistance session.
+    /// GUID fixe + persistance session ; l'overlay mémoire est réinitialisé.
     /// </summary>
     public async Task StartDemoSessionAsync(string username = "demo")
     {
@@ -371,12 +352,6 @@ public class AuthService
         catch { }
         NotifyAuthenticationStateChanged();
     }
-#else
-    public Task<bool> LoginAsync(string username, string password)
-    {
-        return Task.FromResult(false);
-    }
-#endif
 
     public async Task LogoutAsync()
     {

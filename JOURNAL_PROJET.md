@@ -177,6 +177,11 @@
   - [`Contexts.razor`](PersonalGTD.Shared/Components/Pages/Contexts.razor:82) : voir tâches / modifier / supprimer → « … le contexte *Nom* ».
   - [`TaskItemCard.razor`](PersonalGTD.Shared/Components/TaskItemCard.razor:126) : détails / supprimer → « … la tâche *Titre* ».
 - **Builds vérifiés** : Debug **et** Release → 0 erreur (6 avertissements préexistants : NU1903 ×4, CS8604, CS8602). Navigateur : badge absent sur `/demo`, aria-labels présents sur `/projects` et les cartes tâches.
+- **Accès démo en 1 clic** (demande utilisateur, 2026-12-29) : retrait des champs identifiant/mot de passe de l'écran de connexion.
+  - [`MainLayout.razor`](PersonalGTD.Shared/Components/Layout/MainLayout.razor:1) : le formulaire `loginUsername`/`loginPassword` + bouton Login + encart `FillDemo` sont remplacés par un unique bouton « Accès démo — explorer sans compte » (`.demo-access-btn`) → `AuthService.StartDemoSessionAsync()`. Le OAuth Google est inchangé.
+  - [`AuthService.cs`](PersonalGTD.Shared/Services/AuthService.cs:334) : le dictionnaire `DemoCredentials` et la méthode `LoginAsync(username, password)` sont **supprimés** (ferme CRIT-03 : plus aucun identifiant de démo en dur dans le binaire). Stub `#else` mort également retiré.
+  - [`Demo.razor`](PersonalGTD.Shared/Components/Pages/Demo.razor:129) : `StartDemo` appelle désormais directement `AuthService.StartDemoSessionAsync()`.
+  - Vérifié navigateur : 0 champ `input` sur l'écran de connexion, clic « Accès démo » → session démo OK ; `/demo` interactif OK (13 tâches, 8 cartes). Builds Debug + Release 0 erreur.
 
 ### Reste à faire (hors périmètre code)
 
