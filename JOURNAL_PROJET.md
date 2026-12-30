@@ -42,6 +42,10 @@
 - **csproj v5** : chemins en barres obliques dans `InjectScopedCssMauiAsset` (normalisation Windows).
 - À faire : commit + push → run #43 → lire les annotations via l'API publique.
 
+#### 📌 Run #46 — versionnage dans git : glob capturé mais publish INCRÉMENTAL stale
+- Commit `7acf2ae` : bundle committé + `Exclude` retiré du glob + cible d'injection supprimée. Résultat : **le fichier est désormais sur disque au checkout** — mais publish = **12 lignes de log** (« projets à jour ») → dotnet publish a réutilisé l'APK/les items du build up-to-date produit par le pre-build, et l'APK publié ne contient PAS le bundle (garde en échec, zéro annotation APK-ENTRY/APK-WWWROOT-COUNT = boucle `unzip|grep|while` en sous-shell tuée par pipefail, à corriger).
+- Hypothèse forte : `CopyScopedCssBundle` (AfterTargets=Build) écrase wwwroot APRÈS l'évaluation du glob → l'APK du build est construit SANS le bundle ; le publish ultérieur voit tout « à jour » et recycle. Correctif下一步 : `dotnet publish` SANS être up-to-date (`-p:_CleanRecord=true` ou purge `bin/obj` Android avant publish).
+
 #### 📌 Run #45 + PIVOT — versionner le bundle CSS dans git (solution définitive)
 - **Run #45** (`28631d9`) : annotation `PREBUILD-LOG : aucune ligne GTD-CSS` — même un `dotnet build` COMPLET du projet Android après staging ne déclenche JAMAIS `InjectScopedCssMauiAsset` sur le runner Windows. Les cibles BeforeTargets sont mortes en CI, point final.
 - **PIVOT** : arrêter les tours MSBuild. **Committer `PersonalGTD.Android/wwwroot/css/bundle-scoped-generated.css` dans git** → le fichier existe AU CHECKOUT, avant TOUTE évaluation MSBuild → le glob `MauiAsset Include="wwwroot\**"` (sans `Exclude`) le capture de façon déterministe. L'étape CI de staging écrase toujours sa copie par une version fraîche.

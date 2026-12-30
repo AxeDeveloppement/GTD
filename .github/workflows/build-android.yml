@@ -196,8 +196,10 @@ jobs:
           echo "diagnostics ready"
           ls -la ./diagnostics/
 
+      # Artifact TOUJOURS uploadé (pas seulement en échec) : contient la liste
+      # des entrées .css de l'APK — utile pour vérifier sans build local.
       - name: Upload publish log on failure
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: build-logs
