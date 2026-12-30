@@ -42,7 +42,12 @@
 - **csproj v5** : chemins en barres obliques dans `InjectScopedCssMauiAsset` (normalisation Windows).
 - À faire : commit + push → run #43 → lire les annotations via l'API publique.
 
-#### 📬 Runs #43/#44 — annotations libles SANS login ( breakthrough )
+#### 📌 Run #45 + PIVOT — versionner le bundle CSS dans git (solution définitive)
+- **Run #45** (`28631d9`) : annotation `PREBUILD-LOG : aucune ligne GTD-CSS` — même un `dotnet build` COMPLET du projet Android après staging ne déclenche JAMAIS `InjectScopedCssMauiAsset` sur le runner Windows. Les cibles BeforeTargets sont mortes en CI, point final.
+- **PIVOT** : arrêter les tours MSBuild. **Committer `PersonalGTD.Android/wwwroot/css/bundle-scoped-generated.css` dans git** → le fichier existe AU CHECKOUT, avant TOUTE évaluation MSBuild → le glob `MauiAsset Include="wwwroot\**"` (sans `Exclude`) le capture de façon déterministe. L'étape CI de staging écrase toujours sa copie par une version fraîche.
+- csproj : `Exclude` retiré du glob, `GtdScopedCssBundle` et `InjectScopedCssMauiAsset` supprimés, `CopyScopedCssBundle` conservée (fraîcheur locale). `.gitignore` : `!PersonalGTD.Android/wwwroot/css/bundle-scoped-generated.css` (négation explicite).
+
+#### 📬 Runs #43/#44 — annotations lisibles SANS login ( breakthrough )
 - Les annotations `::warning::`/`::error::` sont lisibles **publiquement** (page job, section « Annotations », ou `Get check run for a ref` API). Logs & artifacts restent 403.
 - **Preuve run #44** (`d39b693`) : le bundle est sur disque AVANT publish (STAGE size=87863 sha=D91DB55E…) ET APRÈS publish (POST-PUBLISH même sha) — mais **ZERO entrée `.css`** dans la garde et le log publish ne contient AUCUNE ligne GTD-CSS (46 lignes, 0 match) → la cible `InjectScopedCssMauiAsset` (BeforeTargets `_MauiLooseItems;GetMauiItems`) **n'est jamais appelée pendant `dotnet publish` sur le runner Windows**. Les items MauiAsset capturés sont ceux de l'évaluation initiale du projet (avant copie du bundle) — le glob `wwwroot\**` ne re-scanne pas.
 - Conclusion : les BeforeTargets sont le mauvais hook. Piste : forcer la ré-évaluation des items (ex. property `GtdForceItemRefresh` ou cible dédiée après `_MauiLooseItems`), OU embarquer le bundle via un mécanisme certain (Content/AndroidAsset dans Resources), OU l'astuce simple : `dotnet build` le projet Android APRÈS staging (build complet avant publish → items frais).

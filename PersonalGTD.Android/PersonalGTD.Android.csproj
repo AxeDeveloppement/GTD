@@ -67,39 +67,29 @@
         <!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
         <MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
 
-        <!-- Blazor wwwroot assets (locaux : index.html, favicon...) -->
-        <MauiAsset Include="wwwroot\**"
-                   Exclude="wwwroot\css\bundle-scoped-generated.css"
-                   LogicalName="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" />
-
-        <!-- Bundle CSS isolation : include EXPLICITE (pas via wwwroot\**).
-             Raison : les globs d'items sont évalués à l'ÉVALUATION du projet,
-             avant toute cible — un fichier créé/copé par une cible (ou par une
-             étape CI juste avant publish) n'est pas garanti d'être capturé par
-             le glob (échecs CI runs #39/#40 malgré présence sur disque au
-             moment du publish). Un Include nommé résolu à l'exécution par la
-             cible ci-dessous est deterministic. Le fichier est EXCLU du glob
-             wwwroot\** pour éviter tout doublon.
-             ⚠️ CRITIQUE : sans ce fichier, index.html référence un CSS
-             inexistant → styles .razor.css manquants → affichage brut.
+        <!-- Blazor wwwroot assets (locaux : index.html, favicon..., css/bundle-scoped-generated.css).
+             ⚠️ STRATÉGIE (runs #39-#45 : cibles d'injection jamais appelées sur
+             le runner Windows CI) : le bundle scoped CSS est COMMÉMISÉ dans git
+             et se trouve donc sur disque AU CHECKOUT, avant TOUTE évaluation
+             MSBuild — le glob wwwroot\** le capture de façon déterministe, sans
+             aucune cible ni injection. L'étape CI "Build RCL and stage scoped
+             CSS bundle" peut écraser sa copie par une version fraîche du build
+             du jour (même chemin, même nom logique).
+             ⚠️ CRITIQUE : sans ce fichier, index.html référence un CSS inexistant
+             → styles .razor.css manquants → affichage brut.
              La garde CI (build-android.yml) vérifie sa présence dans l'APK. -->
-        <GtdScopedCssBundle Include="wwwroot\css\bundle-scoped-generated.css" />
+        <MauiAsset Include="wwwroot\**"
+                   LogicalName="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" />
 
         <!-- Assets CSS partagés : source unique dans PersonalGTD.Shared/wwwroot/css
              (plus de copie manuelle entre Web et Android) -->
         <MauiAsset Include="..\PersonalGTD.Shared\wwwroot\**" LogicalName="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
 
-    <!-- Bundle CSS isolation : le glob d'évaluation MauiAsset Include="wwwroot\**"
-         ne voit QUE les fichiers présents sur disque AU MOMENT DE L'ÉVALUATION
-         du projet (qui a lieu AVANT toute exécution de cible, y compris dans
-         dotnet publish — prouvé via logs -v:n et dump @(MauiAsset)). La cible
-         Build (dev local) rafraîchit la copie ; côté CI, l'étape "Build RCL and
-         stage scoped CSS bundle" du workflow pose le fichier sur disque AVANT
-         que dotnet publish ne soit lancé (seul mécanisme fiable).
-         ⚠️ CRITIQUE : sans wwwroot/css/bundle-scoped-generated.css, index.html
-         référence un fichier inexistant → styles .razor.css manquants → affichage
-         brut. La garde CI (build-android.yml) vérifie sa présence dans l'APK. -->
+    <!-- Rafraîchissement local du bundle scoped CSS : le fichier est versionné
+         dans git (stratégie des runs #39-#45), mais CopyScopedCssBundle le
+         remplace par la version FRAÎCHE du build de la RCL à chaque Build.
+         Sur CI, le workflow écrase aussi sa copie avant publish. -->
     <PropertyGroup>
         <RclScopedCssBundle>$(MSBuildProjectDirectory)\..\PersonalGTD.Shared\obj\$(Configuration)\net10.0\scopedcss\bundle\PersonalGTD.Shared.styles.css</RclScopedCssBundle>
     </PropertyGroup>
@@ -115,27 +105,11 @@
         <Warning Condition="!Exists('$(RclScopedCssBundle)')" Text="bundle scopedcss RCL introuvable : $(RclScopedCssBundle) — l'APK serait livré sans styles .razor.css" />
     </Target>
 
-    <!-- Injecte le bundle scoped CSS comme MauiAsset APRÈS l'évaluation des
-         globs (Ici : avant GetMauiItems/_MauiLooseItems qui collectent les
-         MauiAsset). Contrairement aux globs, cette injection est résolue à
-         l'EXÉCUTION — donc le fichier posé sur disque par l'étape CI
-         « Build RCL and stage scoped CSS bundle » est garanti capturé, même
-         si l'évaluation du projet a eu lieu avant sa création (runs #39/#40).
-         ⚠️ Chemin AVEC SLASHES FORWARD : sur le runner Windows, un chemin
-         backslash passé à Exists()/Include dans une cible peut ne pas être
-         normalisé (runs #41/#42 : injection silencieusement non appliquée,
-         aucun message GTD-CSS dans les logs). MSBuild normalise les slashes
-         forward sur toutes les plateformes. -->
-    <Target Name="InjectScopedCssMauiAsset" BeforeTargets="_MauiLooseItems;GetMauiItems">
-        <PropertyGroup>
-            <GtdScopedCssBundlePath>$(MSBuildProjectDirectory)/wwwroot/css/bundle-scoped-generated.css</GtdScopedCssBundlePath>
-        </PropertyGroup>
-        <Warning Condition="!Exists('$(GtdScopedCssBundlePath)')" Text="GTD-CSS : bundle-scoped-generated.css ABSENT au moment de InjectScopedCssMauiAsset — l'APK serait livré sans styles .razor.css" />
-        <ItemGroup Condition="Exists('$(GtdScopedCssBundlePath)')">
-            <MauiAsset Include="$(GtdScopedCssBundlePath)" LogicalName="wwwroot/css/bundle-scoped-generated.css" />
-        </ItemGroup>
-        <Message Condition="Exists('$(GtdScopedCssBundlePath)')" Text="GTD-CSS : bundle-scoped-generated.css injecté comme MauiAsset ($(GtdScopedCssBundlePath))" Importance="high" />
-    </Target>
+    <!-- NOTE (runs #39-#45) : la cible InjectScopedCssMauiAsset (BeforeTargets
+         _MauiLooseItems;GetMauiItems) a été SUPPRIMÉE : jamais appelée sur le
+         runner Windows CI (aucun message GTD-CSS dans les logs, ni build ni
+         publish). Le fichier étant désormais versionné dans git, le glob
+         wwwroot\** d'évaluation le capture nativement — plus besoin d'injection. -->
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.0" />
