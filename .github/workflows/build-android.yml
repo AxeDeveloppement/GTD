@@ -56,6 +56,14 @@ jobs:
             -p:AndroidSigningKeyPass=android `
             -p:AndroidSigningStorePass=android
 
+      - name: Verify CSS isolation bundle is embedded in APK
+        shell: bash
+        run: |
+          unzip -l ./publish/*.apk | grep "bundle-scoped-generated" || {
+            echo "::error::bundle-scoped-generated.css ABSENT de l'APK — les styles .razor.css seraient manquants (affichage brut). See CopyScopedCssBundleForPublish in PersonalGTD.Android.csproj."
+            exit 1
+          }
+
       - name: List published files
         shell: bash
         run: ls -la ./publish/
