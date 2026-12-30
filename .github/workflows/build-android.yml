@@ -27,20 +27,16 @@ jobs:
       - name: Install MAUI workload
         run: dotnet workload install maui
 
-      # CRITIQUE : les globs MauiAsset Include="wwwroot\**" du projet Android sont
-      # évaluées à l'ÉVALUATION du projet, AVANT toute exécution de cible —
-      # y compris pendant dotnet publish. Sur checkout CI propre, la copie du
-      # bundle scoped CSS (.razor.css isolés, gitignorée) n'existe pas encore
-      # sur disque → jamais embarquée dans l'APK → app sans style (apk-32..36).
-      # Étape 1 : compiler la RCL produit obj/.../PersonalGTD.Shared.styles.css.
-      # Étape 2 : on le copie sur disque AVANT que le projet Android ne soit
-      # évalué par dotnet publish (prouvé : seule la présence sur disque au
-      # moment de l'évaluation capture le glob ; les cibles MSBuild BeforeTargets
-      # ne tournent pas pendant publish).
-      # Étape 3 : publish avec -nodereuse:false — un nœud MSBuild mis en cache
-      # pendant restore (quand le fichier était absent) pourrait sinon réinjecter
-      # une évaluation périmée. Soupçon principal de l'échec du run #39
-      # (staging réussi mais bundle toujours absent de l'APK).
+      # STRATÉGIE DÉFINITIVE (runs #39..#48) :
+      # 1. Le bundle scoped CSS est VERSIONNÉ dans git → présent au checkout,
+      #    avant TOUTE évaluation MSBuild → le glob MauiAsset wwwroot\** le
+      #    capture nativement (plus aucune cible d'injection : prouvé mortes
+      #    sur runner Windows, runs #41..#45).
+      # 2. L'étape CI reconstruit la RCL et ÉCRASE la copie committée par la
+      #    version fraîche du jour (même chemin, même nom logique).
+      # 3. Le publish (étape suivante) purge bin/obj Android pour forcer une
+      #    reconstruction complète (runs #46 : publish incrémental « à jour »
+      #    recyclait un APK périmé construit avant la copie).
       - name: Build RCL and stage scoped CSS bundle
         shell: pwsh
         run: |
@@ -53,30 +49,9 @@ jobs:
           }
           New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
           Copy-Item $src $dst -Force
-          Write-Host "Staged $dst ($((Get-Item $dst).Length) bytes)"
           # ANNOTATION (seul canal lisible sans login GitHub — logs & artifacts
           # renvoient 403 anon) : empreinte du bundle stagé sur disque.
           Write-Host "::warning::STAGE: src=$src dst=$dst size=$((Get-Item $dst).Length) sha=$((Get-FileHash $dst -Algorithm SHA256).Hash.Substring(0,16))"
-          # FIX DEFINITIF (runs #39..#44) : les items MauiAsset du projet Android
-          # sont capturees a l'EVALUATION du projet. Sur CI vierge, le bundle
-          # n'existe pas encore -> jamais dans l'APK, méme si la cible runtime
-          # InjectScopedCssMauiAsset injecte l'item (prouvé run #44 : cible
-          # jamais appelée pendant publish, 0 ligne GTD-CSS dans le log).
-          # Solution : un "build" COMPLET du projet Android APRÈS staging, avec
-          # le meme TFM qu'en publish — la rescanne des globs wwwroot\** se
-          # fait alors avec le bundle PRESENT sur disque, et la sortie du
-          # build (items frais + _Marker) est réutilisée par dotnet publish.
-          $log = "android-prebuild.log"
-          dotnet build PersonalGTD.Android/PersonalGTD.Android.csproj -c Release -f net10.0-android *>> $log
-          # ANNOTATION : le message GTD-CSS prouve que la cible a tourné AVEC
-          # le bundle present (canal anon : annotations).
-          $gtdLines = Select-String -Path $log -Pattern "GTD-CSS" | Select-Object -First 3
-          if ($gtdLines) {
-            $gtdLines | ForEach-Object { Write-Host "::warning::PREBUILD-LOG: $($_.Line.Trim())" }
-          } else {
-            Write-Host "::error::PREBUILD-LOG: aucune ligne GTD-CSS dans le log du pre-build"
-          }
-          exit $LASTEXITCODE
 
       - name: Assert staged bundle exists on disk before publish
         shell: pwsh
@@ -179,39 +154,48 @@ jobs:
         shell: bash
         run: ls -la ./publish/
 
-      # Artifact PETIT et telechargeable sans login GitHub (les logs job
-      # exigent une connexion). NE PAS uploader ./publish/ : 600 Mo d'APK
-      # font echouer le zip anon (run #41 : artifact 137 Mo bloque en 403).
-      - name: Collect diagnostic bundle
+      # CORRECTIFS runs #46/#48 (boucles `unzip|grep|while` sous pipefail :
+      # le while tuait les annotations ; publish log 46 lignes sans GTD-CSS) :
+      # 1) diagnostics EN ANNOTATIONS DIRECTES (pas de pipeline dans while) ;
+      # 2) publish-ci.log COMPLET dans le log de l'étape (le fichier seul est
+      #    bloqué anon, les lignes echoed par Write-Host passent) ;
+      # 3) diagnostic obj : dump des MauiAsset résolus + trace du glob.
+      - name: Collect diagnostics
         if: always()
-        shell: bash
+        shell: pwsh
         run: |
-          mkdir -p diagnostics
-          if ls ./publish/*.apk >/dev/null 2>&1; then
-            unzip -l ./publish/*.apk > diagnostics/apk-contents.txt || true
-            unzip -l ./publish/*.apk | grep -i "\.css" > diagnostics/apk-css-entries.txt || true
-          else
-            echo "AUCUN APK dans ./publish" > diagnostics/apk-contents.txt
-          fi
-          {
-            echo "=== contenu wwwroot/css sur disque ==="
-            ls -la PersonalGTD.Android/wwwroot/css/ || true
-            echo "=== fichiers racine workspace ==="
-            ls -la . || true
-          } > diagnostics/disk-and-root.txt
-          echo "diagnostics ready"
-          ls -la ./diagnostics/
+          $log = "publish-ci.log"
+          if (Test-Path $log) {
+            Write-Host "::warning::PUBLISH-LOG-FULL: $($((Get-Content $log) | Measure-Object -Line).Lines) lignes — premieres 40 :"
+            Get-Content $log -TotalCount 40 | ForEach-Object { Write-Host "::warning::LOG| $($_.TrimEnd())" }
+            Write-Host "::warning::PUBLISH-LOG-FULL: 40 dernieres :"
+            Get-Content $log | Select-Object -Last 40 | ForEach-Object { Write-Host "::warning::LOG| $($_.TrimEnd())" }
+          }
+          $a = Get-ChildItem ./publish/*.apk -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($a) {
+            $names = & unzip -l $a.FullName 2>$null | Where-Object { $_ -match "\.css" }
+            if ($names) { $names | ForEach-Object { Write-Host "::warning::APK-CSS: $($_.Trim())" } }
+            else { Write-Host "::error::APK-CSS: AUCUNE entree .css listee (unzip KO ?)" }
+          } else {
+            Write-Host "::error::APK: aucun APK dans ./publish"
+          }
+          $marker = "PersonalGTD.Android/obj/Release/net10.0/android"
+          if (Test-Path $marker) {
+            Get-ChildItem $marker -Recurse -Filter "files.txt" -ErrorAction SilentlyContinue |
+              Select-Object -First 1 | ForEach-Object {
+                Write-Host "::warning::OBJ files.txt present: $($_.FullName) ($($_.Length) octets)"
+              }
+          }
+          Write-Host "::warning::DIAG-FIN: workspace=$(Get-Location) publish-existe=$(Test-Path ./publish)"
+          if (Test-Path ./publish) { Get-ChildItem ./publish | ForEach-Object { Write-Host "::warning::PUBLISH| $($_.Name) $($_.Length)" } }
 
-      # Artifact TOUJOURS uploadé (pas seulement en échec) : contient la liste
-      # des entrées .css de l'APK — utile pour vérifier sans build local.
-      - name: Upload publish log on failure
+      # Artifact TOUJOURS uploadé : diagnostics + log publish complet.
+      - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: build-logs
-          path: |
-            diagnostics/
-            publish-ci.log
+          path: publish-ci.log
           if-no-files-found: warn
 
       - name: Upload APK to Release
