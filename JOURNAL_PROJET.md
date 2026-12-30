@@ -42,6 +42,15 @@
 - **csproj v5** : chemins en barres obliques dans `InjectScopedCssMauiAsset` (normalisation Windows).
 - À faire : commit + push → run #43 → lire les annotations via l'API publique.
 
+#### 📱 Transformation en PWA installable (manifest + service worker + offline) (2026-12-31 00:15 UTC) — ✅ TERMINÉ
+- **Demande utilisateur** : « transforme l'application en application PWA » (conformément au pivot du 2026-12-30 : arrêt des builds APK au profit du web installable).
+- **Icônes** (PIL depuis `icon-192.png`) : `icon-512.png` (any), `icon-512-maskable.png` (safe zone circulaire, padding 12%, fond `#1E1B4B`), `apple-touch-icon.png` 180×180 — dans [`PersonalGTD.Web/wwwroot/`](PersonalGTD.Web/wwwroot).
+- **Manifest** ([`manifest.webmanifest`](PersonalGTD.Web/wwwroot/manifest.webmanifest)) : `name` « Mon organiseur GTD », `short_name` « GTD », `display: standalone`, `orientation: portrait-primary`, fonds/thème `#1E1B4B`, 4 icônes (32/192/512/maskable), shortcuts Inbox + Agenda. Chemins **relatifs** → compatible `/GTD/` sur GitHub Pages et `/` en local.
+- **Service worker** ([`sw.js`](PersonalGTD.Web/wwwroot/sw.js)) : version `gtd-pwa-v1`, 2 caches (`-shell` / `-assets`) ; **navigation network-first** avec repli app-shell (offline) ; **statiques stale-while-revalidate** ; exclusions absolues : `supabase.co`, `localhost:54321`, toute URL portant `access_token=` (données live + OAuth jamais cachées) ; purge des anciens caches à l'activate + `skipWaiting`/`clients.claim`.
+- **index.html** ([`index.html`](PersonalGTD.Web/wwwroot/index.html)) : `<link rel="manifest">`, `theme-color #1E1B4B`, métas Apple (`mobile-web-app-capable`, status-bar, title), `apple-touch-icon`, et enregistrement du SW au `load` — **sauté si fragment OAuth présent** (Supabase lit le hash avant Blazor). Chemin résolu via `new URL('sw.js', document.baseURI)` → scope correct en local comme sur Pages.
+- **Vérifié sous Playwright** (http://localhost:5215) : SW enregistré et **actif** (scope `/`), cache `gtd-pwa-v1-shell` peuplé (4 entrées : shell, manifest, icônes), manifest servi (name/display/icons OK), `theme-color` présent. Appli installable → bouton « Installer » navigateur / « Ajouter à l'écran d'accueil » mobile.
+- **Note** : en Debug, le csproj met `no-store` sur les statiques (Ctrl+Maj+R fiable) — le SW n'impacte pas le cycle dev ; il agit pleinement sur le build Release publié (Pages).
+
 #### ✨ Polish design « Lumina » — les 2 thèmes à ≥ 9/10 (2026-12-31 00:00 UTC) — ✅ TERMINÉ
 - **Demande utilisateur** : « Fais en sortes que les 2 versions atteignent une note design d'au moins 9/10 » (sombre était à 8/10, clair à 7.5/10 après le tour précédent).
 - **Stratégie « signature Lumina »** : profondeur (ombres en couches), relief glass, accent signature violet, hiérarchie typographique, motion sobre.
