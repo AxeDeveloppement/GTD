@@ -32,10 +32,43 @@
     <div id="app">Chargement en cours...</div>
 
     <div id="blazor-error-ui" style="display:none">
-      An unhandled error has occurred.
-      <a href="." class="reload">Reload</a>
+      Une erreur est survenue.
+      <a href="." class="reload">Recharger</a>
       <span class="dismiss">🗙</span>
     </div>
+
+    <!-- File d'attente d'erreur : si un script lève une exception AVANT que Blazor
+         ne soit prêt (ex. ressource embarquée introuvable), on l'affiche ici plutôt
+         qu'un écran blanc silencieux. Les handlers ci-dessous sont enregistrés au
+         tout début du chargement pour ne rater aucune erreur. -->
+    <script>
+      window.__gtdBlazorFailed = false;
+      function __gtdShowStartupError(message, source, line) {
+        if (window.__gtdBlazorFailed) return;
+        window.__gtdBlazorFailed = true;
+        try {
+          var app = document.getElementById('app');
+          if (app) {
+            app.innerHTML =
+              '<div style="min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;text-align:center;font-family:sans-serif;background:#0f172a;color:#e1e3e4;">' +
+              '<div style="font-size:40px;margin-bottom:12px;">⚠️</div>' +
+              '<h2 style="margin:0 0 8px;font-size:18px;">L\'application n\'a pas pu démarrer</h2>' +
+              '<p style="opacity:0.75;font-size:13px;max-width:420px;margin:0 0 16px;">' + String(message || 'Erreur inconnue') +
+              (source ? '<br><small>' + String(source) + (line ? ':' + line : '') + '</small>' : '') + '</p>' +
+              '<button onclick="location.reload()" style="padding:10px 24px;background:#7B61FF;color:#fff;border:none;border-radius:9999px;font-size:14px;">Réessayer</button>' +
+              '</div>';
+          }
+        } catch (e) { /* dernier recours : échec silencieux */ }
+      }
+      window.addEventListener('error', function (ev) {
+        // Ignorer les erreurs réseau banalisées ; afficher les vraies exceptions JS
+        if (ev.message) __gtdShowStartupError(ev.message, ev.filename, ev.lineno);
+      });
+      window.addEventListener('unhandledrejection', function (ev) {
+        var r = ev.reason;
+        __gtdShowStartupError((r && r.message) ? r.message : String(r));
+      });
+    </script>
 
     <!-- blazor.webview.js : laissé au handler MAUI (ne pas l'inclure manuellement pour éviter doublons) -->
 

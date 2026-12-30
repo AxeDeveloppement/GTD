@@ -110,6 +110,19 @@ html[data-theme="light"] .logout-btn {
     color: #b3261e;
 }
 
+html[data-theme="light"] .menu-btn {
+    color: #23213a;
+}
+
+/* Encart démo du écran de login (compte démo / démos) */
+html[data-theme="light"] .demo-card {
+    background: rgba(123, 97, 255, 0.05);
+}
+
+html[data-theme="light"] .demo-card:hover {
+    background: rgba(123, 97, 255, 0.10);
+}
+
 html[data-theme="light"] .logout-btn svg {
     color: #b3261e;
 }
@@ -121,18 +134,24 @@ html[data-theme="light"] nav.sidebar {
     border-right-color: rgba(30, 27, 75, 0.1);
 }
 
+/* !important requis : Sidebar.razor.css pose des couleurs en dur avec !important */
 html[data-theme="light"] .nav-item {
-    color: #55516e;
+    color: #55516e !important;
 }
 
 html[data-theme="light"] .nav-item:hover {
-    color: #23213a;
+    color: #23213a !important;
     background: rgba(123, 97, 255, 0.08);
 }
 
 html[data-theme="light"] .nav-item.active {
-    color: #5b3fd4;
-    background: rgba(123, 97, 255, 0.12);
+    color: #5b3fd4 !important;
+    background: rgba(123, 97, 255, 0.14);
+}
+
+html[data-theme="light"] .nav-item.drop-target {
+    color: #23213a !important;
+    background: rgba(123, 97, 255, 0.16);
 }
 
 html[data-theme="light"] .sidebar-brand {
@@ -189,4 +208,275 @@ html[data-theme="light"] .login-divider {
 
 html[data-theme="light"] .google-oauth-text {
     color: #55516e;
+}
+
+html[data-theme="light"] .login-input::placeholder {
+    color: rgba(85, 81, 110, 0.55);
+}
+
+html[data-theme="light"] .login-error {
+    background: rgba(179, 38, 30, 0.08);
+    border-color: rgba(179, 38, 30, 0.3);
+    color: #b3261e;
+}
+
+html[data-theme="light"] .google-btn {
+    background-color: rgba(30, 27, 75, 0.04);
+    border-color: rgba(30, 27, 75, 0.2);
+}
+
+html[data-theme="light"] .google-btn:hover {
+    background-color: rgba(123, 97, 255, 0.08);
+}
+
+/* ---------- Recherche rapide (Ctrl+K) : finitions ---------- */
+html[data-theme="light"] .qsk-panel {
+    background: #ffffff;
+}
+
+html[data-theme="light"] .qsk-header {
+    border-bottom-color: rgba(30, 27, 75, 0.1);
+}
+
+html[data-theme="light"] .qsk-search-icon {
+    color: rgba(85, 81, 110, 0.6);
+}
+
+html[data-theme="light"] .qsk-result {
+    color: #23213a;
+}
+
+html[data-theme="light"] .qsk-result:hover {
+    background: rgba(123, 97, 255, 0.10);
+}
+
+/* ---------- Sidebar : badges, alertes, bouton fermer ---------- */
+html[data-theme="light"] .nav-badge {
+    background: rgba(146, 64, 14, 0.10);
+    color: #8a5a00;
+    border-color: rgba(146, 64, 14, 0.3);
+}
+
+html[data-theme="light"] .review-due-wrapper .nav-item,
+html[data-theme="light"] .agenda-notification-wrapper .nav-item {
+    background-color: rgba(179, 38, 30, 0.10);
+    border-color: rgba(179, 38, 30, 0.35);
+    color: #b3261e !important;
+}
+
+html[data-theme="light"] .close-btn {
+    color: #23213a;
+}
+
+/* ---------- Capture rapide (FAB) : panneau + boutons ---------- */
+html[data-theme="light"] .fab-input-panel {
+    background: #ffffff;
+    box-shadow: 0 30px 60px rgba(30, 27, 75, 0.18);
+}
+
+html[data-theme="light"] .fab-button.expanded {
+    background: #ffffff;
+    color: #5b3fd4;
+    border-color: rgba(30, 27, 75, 0.15);
+}
+
+/* ---------- Traitement Inbox : assistant ---------- */
+html[data-theme="light"] .processor-modal {
+    background: #ffffff;
+    border-color: rgba(30, 27, 75, 0.12);
+}
+
+html[data-theme="light"] .wizard-input {
+    background: rgba(30, 27, 75, 0.04);
+    color: #23213a;
+}
+
+html[data-theme="light"] .destination-card {
+    background: rgba(30, 27, 75, 0.04);
+    border-color: rgba(30, 27, 75, 0.12);
+}
+
+/* ---------- Révision hebdomadaire ---------- */
+html[data-theme="light"] .progress-bar-bg {
+    background: rgba(30, 27, 75, 0.10);
+}
+
+html[data-theme="light"] .reset-btn {
+    color: #55516e;
+}
+
+html[data-theme="light"] .reset-btn:hover {
+    background: rgba(30, 27, 75, 0.06);
+    color: #23213a;
+}
+
+/* ---------- Agenda : jours, boutons, tâches ---------- */
+html[data-theme="light"] .calendar-day {
+    background: #ffffff;
+}
+
+html[data-theme="light"] .calendar-day.other-month {
+    background: rgba(30, 27, 75, 0.03);
+}
+
+html[data-theme="light"] .calendar-day:active {
+    background-color: rgba(123, 97, 255, 0.12);
+}
+
+html[data-theme="light"] .cal-btn {
+    background: rgba(255, 255, 255, 0.9);
+}
+
+html[data-theme="light"] .cal-btn:hover {
+    background: rgba(123, 97, 255, 0.10);
+}
+
+html[data-theme="light"] .cal-task-more {
+    background: rgba(30, 27, 75, 0.06);
+}
+
+html[data-theme="light"] .cal-red {
+    background: rgba(179, 38, 30, 0.08);
+    border-left-color: #b3261e;
+    color: #b3261e;
+}
+
+html[data-theme="light"] .cal-orange {
+    background: rgba(138, 47, 208, 0.08);
+    border-left-color: #8a2fd0;
+    color: #7a23b8;
+}
+
+/* ---------- Cartes tâche : modale + survols ---------- */
+html[data-theme="light"] .modal-overlay {
+    background: rgba(35, 33, 58, 0.40);
+}
+
+html[data-theme="light"] .modal-content {
+    background: #ffffff;
+    border-color: rgba(30, 27, 75, 0.12);
+    box-shadow: 0 24px 64px rgba(30, 27, 75, 0.22);
+}
+
+html[data-theme="light"] .modal-input,
+html[data-theme="light"] .modal-textarea {
+    background: rgba(30, 27, 75, 0.04);
+    color: #23213a;
+}
+
+html[data-theme="light"] .desc-button:hover,
+html[data-theme="light"] .close-modal-btn:hover,
+html[data-theme="light"] .btn-cancel:hover {
+    background: rgba(30, 27, 75, 0.07);
+    color: #23213a;
+}
+
+/* ============================================================
+   PAGE /demo (vitrine publique) — le plus gros manque :
+   elle gardait ses couleurs sombres codées en dur.
+   ============================================================ */
+html[data-theme="light"] .demo-page {
+    color: #23213a;
+}
+
+html[data-theme="light"] .demo-badge {
+    background: rgba(146, 64, 14, 0.08);
+    border-color: rgba(146, 64, 14, 0.35);
+    color: #8a5a00;
+}
+
+html[data-theme="light"] .demo-title {
+    color: #23213a;
+}
+
+html[data-theme="light"] .demo-subtitle {
+    color: #55516e;
+}
+
+html[data-theme="light"] .demo-subtitle-secondary {
+    color: rgba(85, 81, 110, 0.8);
+}
+
+html[data-theme="light"] .demo-cta-ghost {
+    color: #55516e;
+    border-color: rgba(30, 27, 75, 0.25);
+}
+
+html[data-theme="light"] .demo-cta-ghost:hover {
+    background: rgba(123, 97, 255, 0.08);
+    color: #23213a;
+}
+
+html[data-theme="light"] .demo-card {
+    background: #ffffff;
+    border-color: rgba(30, 27, 75, 0.12);
+    box-shadow: 0 4px 16px rgba(30, 27, 75, 0.06);
+}
+
+html[data-theme="light"] .demo-card h3 {
+    color: #23213a;
+}
+
+html[data-theme="light"] .demo-card p {
+    color: #55516e;
+}
+
+html[data-theme="light"] .demo-preview {
+    background: #ffffff;
+    border-color: rgba(30, 27, 75, 0.12);
+    box-shadow: 0 8px 28px rgba(30, 27, 75, 0.08);
+}
+
+html[data-theme="light"] .demo-preview-header h2 {
+    color: #23213a;
+}
+
+html[data-theme="light"] .demo-preview-header p {
+    color: #55516e;
+}
+
+html[data-theme="light"] .demo-stat-value {
+    color: #5b3fd4;
+}
+
+html[data-theme="light"] .demo-stat-label {
+    color: #55516e;
+}
+
+html[data-theme="light"] .demo-task-item {
+    background: rgba(30, 27, 75, 0.03);
+    border-color: rgba(30, 27, 75, 0.10);
+}
+
+html[data-theme="light"] .demo-task-title {
+    color: #23213a;
+}
+
+html[data-theme="light"] .demo-task-energy {
+    color: #b45309;
+}
+
+html[data-theme="light"] .demo-footer {
+    border-top-color: rgba(30, 27, 75, 0.12);
+}
+
+html[data-theme="light"] .demo-footer p {
+    color: rgba(85, 81, 110, 0.8);
+}
+
+/* Racine du layout demo (fond sombre codé en dur dans DemoLayout.razor.css) */
+html[data-theme="light"] .demo-layout {
+    background: var(--lumina-canvas, #f3f3fa);
+    color: #23213a;
+}
+
+/* Bandeau « mode démo » (DemoLayout) */
+html[data-theme="light"] .demo-banner {
+    background: rgba(255, 214, 79, 0.95);
+    border-top-color: rgba(146, 64, 14, 0.35);
+    color: #6b4700;
+}
+
+html[data-theme="light"] .demo-banner a {
+    color: #6b4700;
 }
