@@ -62,9 +62,24 @@
         // DIAGNOSTIC : trace l'état initial dans la console DevTools (F12).
         console.log('[index.html] URL au chargement :', window.location.href);
     </script>
+    <!-- Anti-FOUC thème : poser data-theme sur <html> AVANT le rendu CSS,
+         pour éviter le flash sombre→clair. Persisté via localStorage. -->
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem('gtd-theme');
+                if (t !== 'light' && t !== 'dark') {
+                    t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+                }
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) { /* localStorage indisponible : thème sombre par défaut */ }
+        })();
+    </script>
     <!-- CSS partagé : source unique dans PersonalGTD.Shared/wwwroot/css,
          servi par Blazor sous _content/PersonalGTD.Shared/ -->
     <link rel="stylesheet" href="_content/PersonalGTD.Shared/css/app.css" />
+    <!-- Overrides des couleurs codées en dur des CSS isolés, uniquement en thème clair -->
+    <link rel="stylesheet" href="_content/PersonalGTD.Shared/css/theme-light.css" />
     <!-- Bundle CSS isolation : copie locale (nom stable) générée par la cible
          CopyScopedCssBundle du csproj depuis PersonalGTD.Shared.styles.css
          (sélecteurs [b-xxxx] stables correspondant aux éléments rendus). -->

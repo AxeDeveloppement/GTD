@@ -5,8 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <!-- Utiliser base href relatif pour que les ressources embarquées soient résolues correctement dans WebView -->
     <base href="./" />
+    <!-- Anti-FOUC thème : poser data-theme sur <html> AVANT le rendu CSS,
+         pour éviter le flash sombre→clair. Persisté via localStorage. -->
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem('gtd-theme');
+                if (t !== 'light' && t !== 'dark') {
+                    t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+                }
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) { /* localStorage indisponible : thème sombre par défaut */ }
+        })();
+    </script>
     <!-- Feuille de styles principale (layout, login, app shell) -->
     <link rel="stylesheet" href="css/app.css" />
+    <!-- Overrides des couleurs codées en dur des CSS isolés, uniquement en thème clair -->
+    <link rel="stylesheet" href="css/theme-light.css" />
     <!-- Bundle CSS isolation des composants (styles .razor.css avec sélecteurs [b-xxxx]),
          copié à chaque build par la cible CopyScopedCssBundle du csproj Android -->
     <link rel="stylesheet" href="css/bundle-scoped-generated.css" />

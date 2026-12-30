@@ -139,4 +139,22 @@
             }
         }
     });
+
+    // ---- Thème sombre / clair ----
+    // Le choix est persisté dans localStorage (« gtd-theme ») et appliqué via
+    // data-theme sur <html>. Le script anti-FOUC de index.html le pose déjà
+    // avant le démarrage de Blazor ; ces fonctions gèrent le toggle runtime.
+
+    window.__gtdSetTheme = function (theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        try { localStorage.setItem('gtd-theme', theme); } catch (e) { }
+    };
+
+    window.__gtdIsLightTheme = function () {
+        var stored = null;
+        try { stored = localStorage.getItem('gtd-theme'); } catch (e) { }
+        if (stored === 'light') return true;
+        if (stored === 'dark') return false;
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+    };
 })();

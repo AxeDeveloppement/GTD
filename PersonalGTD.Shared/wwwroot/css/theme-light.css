@@ -1,0 +1,192 @@
+/* ============================================================
+   THÈME CLAIR — overrides des couleurs EN DUR des CSS scopés Blazor.
+   Les fichiers *.razor.css sont compilés avec des sélecteurs hashés
+   (impossibles à cibler), mais les CLASSES restent lisibles : ce
+   fichier les retargette via l'attribut data-theme posé sur <html>
+   (voir app.css pour les tokens ; toggle dans le header MainLayout).
+   Chargé après app.css dans index.html (Web + Android).
+   ============================================================ */
+
+/* ---------- Panneaux / surfaces principales ---------- */
+html[data-theme="light"] .qsk-panel,
+html[data-theme="light"] .fab-panel,
+html[data-theme="light"] .task-card,
+html[data-theme="light"] .review-card,
+html[data-theme="light"] .inbox-processor {
+    background: #ffffff;
+    border-color: rgba(30, 27, 75, 0.12);
+    box-shadow: 0 8px 28px rgba(30, 27, 75, 0.10);
+}
+
+/* Overlay : voile clair en mode clair */
+html[data-theme="light"] .qsk-overlay,
+html[data-theme="light"] .fab-overlay {
+    background: rgba(35, 33, 58, 0.35);
+}
+
+/* ---------- Textes ---------- */
+html[data-theme="light"] .qsk-input,
+html[data-theme="light"] .quick-input {
+    color: #23213a;
+}
+
+html[data-theme="light"] .qsk-input::placeholder,
+html[data-theme="light"] .quick-input::placeholder {
+    color: rgba(85, 81, 110, 0.6);
+}
+
+html[data-theme="light"] .qsk-result-title,
+html[data-theme="light"] .task-title,
+html[data-theme="light"] .review-title {
+    color: #23213a;
+}
+
+html[data-theme="light"] .qsk-hint,
+html[data-theme="light"] .qsk-hint-sub,
+html[data-theme="light"] .fab-hint {
+    color: rgba(85, 81, 110, 0.8);
+}
+
+html[data-theme="light"] .qsk-group-label,
+html[data-theme="light"] .section-title {
+    color: #55516e;
+}
+
+/* ---------- Chips ---------- */
+html[data-theme="light"] .qsk-chip,
+html[data-theme="light"] .task-badge,
+html[data-theme="light"] .badge {
+    color: #55516e;
+    background: rgba(30, 27, 75, 0.07);
+}
+
+html[data-theme="light"] .qsk-chip-status,
+html[data-theme="light"] .chip-status {
+    color: #5b3fd4;
+    background: rgba(123, 97, 255, 0.12);
+}
+
+html[data-theme="light"] .qsk-chip-cmd {
+    color: #0d7a52;
+    background: rgba(64, 200, 150, 0.14);
+}
+
+/* ---------- Kbd / raccourcis ---------- */
+html[data-theme="light"] .qsk-kbd,
+html[data-theme="light"] .search-trigger-kbd {
+    color: #55516e;
+    border-color: rgba(30, 27, 75, 0.2);
+}
+
+/* ---------- Header : bouton toggle thème ---------- */
+html[data-theme="light"] .theme-toggle {
+    background: rgba(123, 97, 255, 0.10);
+    border-color: rgba(30, 27, 75, 0.15);
+    color: #55516e;
+}
+
+html[data-theme="light"] .theme-toggle:hover {
+    border-color: rgba(123, 97, 255, 0.5);
+    background: rgba(123, 97, 255, 0.18);
+    color: #23213a;
+}
+
+/* ---------- Header : boutons de recherche / déconnexion ---------- */
+html[data-theme="light"] .search-trigger {
+    background: rgba(255, 255, 255, 0.7);
+    border-color: rgba(30, 27, 75, 0.15);
+    color: #55516e;
+}
+
+html[data-theme="light"] .search-trigger:hover {
+    border-color: rgba(123, 97, 255, 0.5);
+    background: rgba(123, 97, 255, 0.08);
+    color: #23213a;
+}
+
+html[data-theme="light"] .logout-btn {
+    background: rgba(179, 38, 30, 0.08);
+    border-color: rgba(179, 38, 30, 0.3);
+    color: #b3261e;
+}
+
+html[data-theme="light"] .logout-btn svg {
+    color: #b3261e;
+}
+
+/* ---------- Sidebar (nav glass) ---------- */
+html[data-theme="light"] .sidebar,
+html[data-theme="light"] nav.sidebar {
+    background: rgba(255, 255, 255, 0.88);
+    border-right-color: rgba(30, 27, 75, 0.1);
+}
+
+html[data-theme="light"] .nav-item {
+    color: #55516e;
+}
+
+html[data-theme="light"] .nav-item:hover {
+    color: #23213a;
+    background: rgba(123, 97, 255, 0.08);
+}
+
+html[data-theme="light"] .nav-item.active {
+    color: #5b3fd4;
+    background: rgba(123, 97, 255, 0.12);
+}
+
+html[data-theme="light"] .sidebar-brand {
+    color: #23213a;
+}
+
+html[data-theme="light"] .sidebar h3,
+html[data-theme="light"] .nav-section-title {
+    color: rgba(85, 81, 110, 0.7);
+}
+
+/* ---------- Cartes : surlignage / compléter ---------- */
+html[data-theme="light"] .task-card.completed {
+    opacity: 0.65;
+}
+
+html[data-theme="light"] .task-check:hover {
+    border-color: #5b3fd4;
+}
+
+/* ---------- Agenda / jours ---------- */
+html[data-theme="light"] .day-card,
+html[data-theme="light"] .agenda-day {
+    background: #ffffff;
+    border-color: rgba(30, 27, 75, 0.12);
+}
+
+/* ---------- Boutons génériques ---------- */
+html[data-theme="light"] .btn-secondary,
+html[data-theme="light"] .ghost-btn {
+    background: rgba(30, 27, 75, 0.06);
+    color: #23213a;
+    border-color: rgba(30, 27, 75, 0.15);
+}
+
+/* ---------- Écrans de login / vitrine ---------- */
+html[data-theme="light"] .login-card {
+    background: rgba(255, 255, 255, 0.92);
+    border-color: rgba(30, 27, 75, 0.12);
+}
+
+html[data-theme="light"] .login-title,
+html[data-theme="light"] .login-subtitle {
+    color: #23213a;
+}
+
+html[data-theme="light"] .login-subtitle {
+    color: #55516e;
+}
+
+html[data-theme="light"] .login-divider {
+    color: rgba(85, 81, 110, 0.7);
+}
+
+html[data-theme="light"] .google-oauth-text {
+    color: #55516e;
+}

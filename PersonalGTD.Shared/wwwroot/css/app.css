@@ -40,6 +40,42 @@
     --lumina-font-body: 'Inter', sans-serif;
 }
 
+/* ---------- Thème clair ----------
+   Activé par <html data-theme="light"> (toggle header, persistance localStorage
+   « gtd-theme », appliqué avant le premier rendu par le script anti-FOUC de index.html).
+   Seuls les TOKENS changent ici ; les overrides de couleurs en dur des CSS scopés
+   (Blazor scope hashes) vivent dans wwwroot/css/theme-light.css. */
+html[data-theme="light"] {
+    --lumina-canvas: #f3f3fa;
+    --lumina-canvas-deep: #e9e9f3;
+    --lumina-surface: #ffffff;
+    --lumina-card: rgba(255, 255, 255, 0.82);
+    --lumina-card-solid: #ffffff;
+    --lumina-border: rgba(30, 27, 75, 0.14);
+    --lumina-border-soft: rgba(30, 27, 75, 0.08);
+    --lumina-primary: #5b3fd4;
+    --lumina-primary-container: #6d4fe0;
+    --lumina-on-primary: #ffffff;
+    --lumina-secondary: #8a2fd0;
+    --lumina-secondary-container: #8a2fd0;
+    --lumina-tertiary: #5b3fd4;
+    --lumina-error: #b3261e;
+    --lumina-on-surface: #23213a;
+    --lumina-on-surface-variant: #55516e;
+    --lumina-on-surface-muted: rgba(85, 81, 110, 0.75);
+    --lumina-text-gradient: linear-gradient(135deg, #5b3fd4 0%, #8a2fd0 100%);
+    --lumina-glow: 0 8px 32px rgba(123, 97, 255, 0.18);
+    --lumina-nav-bg: rgba(255, 255, 255, 0.88);
+    --lumina-active-nav: rgba(123, 97, 255, 0.12);
+}
+
+/* Décor atmosphérique atténué en clair (les orbes violettes restent, plus douces) */
+html[data-theme="light"] body::before {
+    background: radial-gradient(circle at 15% 15%, rgba(123, 97, 255, 0.07) 0%, transparent 45%),
+                radial-gradient(circle at 85% 85%, rgba(160, 32, 240, 0.05) 0%, transparent 45%),
+                radial-gradient(circle at 70% 20%, rgba(148, 0, 228, 0.03) 0%, transparent 40%);
+}
+
 * {
     box-sizing: border-box;
 }
