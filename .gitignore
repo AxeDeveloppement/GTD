@@ -9,6 +9,9 @@
 # Dossier design local (maquettes, exports, ressources non versionsnées)
 design/
 
+# Cinetic Studio (skill motion design, tools/cinetic-studio) — venv Python local
+tools/.venv-cinetic/
+
 # Bundle CSS isolation généré à chaque build (cible CopyScopedCssBundle)
 # ⚠️ PERSONNALGTD.ANDROID VERSIONNÉ DÉLIBÉRÉMENT (stratégie runs #39-#45) :
 # présent au checkout avant toute évaluation MSBuild → capturé par le glob

@@ -42,6 +42,13 @@
 - **csproj v5** : chemins en barres obliques dans `InjectScopedCssMauiAsset` (normalisation Windows).
 - À faire : commit + push → run #43 → lire les annotations via l'API publique.
 
+#### 🎬 Cinetic Studio installé (2026-12-30 18:30 UTC)
+- **Skill `cinetic-studio` v3.1** (Leonxlnx/cinetic, MIT) copié dans [`tools/cinetic-studio/`](tools/cinetic-studio/SKILL.md) — 1,1 Mo, 18 scripts Python de production vidéo (kinetic typography, VFX, montage, sound design).
+- **Venv dédié** [`tools/.venv-cinetic/`](tools/.venv-cinetic) (Python 3.12 via uv) : numpy 2.6.0, scipy 1.18.1, skia-python 144.1, uharfbuzz 0.57.0, opencv-python-headless 5.1.0. Ignoré par git (`.gitignore`).
+- **Smoke test OK** : `graphic_study.py` → PNG + MP4 h264 960×540@60fps générés (FFmpeg 8.0.1 avec libx264 déjà présent).
+- Usage : `tools/.venv-cinetic/bin/python tools/cinetic-studio/scripts/<script>.py ...` (sorties par défaut dans `out/` du répertoire courant).
+- **Backlog** : l'installer aussi comme skill Zoo Code proprement dit (répertoire de skills de l'agent) pour invocation par nom.
+
 #### 🎉 RUN #50 — SUCCÈS : APK corrigé publié (2026-12-30 17:45 UTC)
 - **Cause racine finale des runs #46-#49** : `unzip` N'EXISTE PAS sur le runner Windows → les boucles bash `unzip|grep|while` échouaient silencieusement ET faisaient échouer la garde même quand l'APK était BON. Runs #46/#48 : publish incrémental (« projets à jour ») recyclait un APK périmé → fix `Remove-Item bin/obj` avant publish. Runs #49 : garde bash Ko (unzip absent).
 - **Fix définitif (commit `1b97529`)** : bundle CSS versionné dans git + purge bin/obj avant publish + garde et diagnostics réécrits en **pwsh `[System.IO.Compression.ZipFile]`** (fiable sur toutes plateformes) + upload `publish-ci.log` toujours.
