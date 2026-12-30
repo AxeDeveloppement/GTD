@@ -96,11 +96,20 @@
         <MSBuild Projects="..\PersonalGTD.Shared\PersonalGTD.Shared.csproj"
                  Targets="Build"
                  Properties="Configuration=$(Configuration);TargetFramework=net10.0" />
+        <Message Importance="high" Text="[GTD-CSS] copie bundle depuis $(RclScopedCssBundle) — existe=$(Exists('$(RclScopedCssBundle)'))" />
         <Copy SourceFiles="$(RclScopedCssBundle)"
               DestinationFiles="$(MSBuildProjectDirectory)\wwwroot\css\bundle-scoped-generated.css"
               SkipUnchangedFiles="false"
               Condition="Exists('$(RclScopedCssBundle)')" />
         <Warning Condition="!Exists('$(RclScopedCssBundle)')" Text="bundle scopedcss RCL introuvable : $(RclScopedCssBundle) — l'APK serait livré sans styles .razor.css" />
+    </Target>
+
+    <!-- Diagnostic : liste les MauiAsset wwwroot resolus (le bundle doit y figure) -->
+    <Target Name="GtdListWwwrootAssets" BeforeTargets="ComputeResolvedStaticWebAssets">
+        <ItemGroup>
+            <_GtdWwwrootCss Include="@(MauiAsset)" Condition="$([System.String]::Copy('%(MauiAsset.Identity)').Contains('css'))" />
+        </ItemGroup>
+        <Message Importance="high" Text="[GTD-CSS] MauiAsset css: %(_GtdWwwrootCss.Identity) -> LogicalName=%(_GtdWwwrootCss.LogicalName)" />
     </Target>
 
     <PropertyGroup>
