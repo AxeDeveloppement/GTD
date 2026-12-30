@@ -2,6 +2,7 @@
 @using PersonalGTD.Shared.Services
 @inject ITaskService TaskService
 @inject IProjectService ProjectService
+@inject IContextService ContextService
 @inject NavigationManager Navigation
 @implements IAsyncDisposable
 
@@ -31,7 +32,7 @@
                     <span class="qsk-hint-sub">Astuce : Ctrl+K ouvre cette recherche depuis n'importe quel écran.</span>
                 </div>
             }
-            else if (!results.Any())
+            else if (!results.Any() && !projectResults.Any() && !contextResults.Any())
             {
                 <div class="qsk-hint">Aucune tâche ne correspond à « <strong>@query</strong> ».</div>
             }
@@ -65,6 +66,38 @@
                         </span>
                     </button>
                 }
+
+                @* Correspondances projets : tâche liée au projet ou titre du projet *@
+                @if (projectResults.Any())
+                {
+                    <div class="qsk-group-label">Projets</div>
+                    @foreach (var task in projectResults)
+                    {
+                        <button class="qsk-result" @onclick="() => OpenTask(task)">
+                            <span class="qsk-result-title">@task.Title</span>
+                            <span class="qsk-result-meta">
+                                <span class="qsk-chip qsk-chip-status">@statusOf(task)</span>
+                                <span class="qsk-chip">via projet</span>
+                            </span>
+                        </button>
+                    }
+                }
+
+                @* Correspondances contextes : tâches du contexte ou nom du contexte *@
+                @if (contextResults.Any())
+                {
+                    <div class="qsk-group-label">Contextes</div>
+                    @foreach (var task in contextResults)
+                    {
+                        <button class="qsk-result" @onclick="() => OpenTask(task)">
+                            <span class="qsk-result-title">@task.Title</span>
+                            <span class="qsk-result-meta">
+                                <span class="qsk-chip qsk-chip-status">@statusOf(task)</span>
+                                <span class="qsk-chip">via contexte</span>
+                            </span>
+                        </button>
+                    }
+                }
             }
         </div>
     </div>
@@ -76,10 +109,31 @@
     private string query = string.Empty;
     private List<GtdItem>? tasks;
     private List<GtdProject>? projects;
+    private List<GtdContext>? contexts;
     private bool isLoading = true;
     private ElementReference searchInput;
 
     private bool hasQuery => !string.IsNullOrWhiteSpace(query);
+
+    private IEnumerable<GtdProject> matchedProjects => projects?
+        .Where(p => p.Name.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase)
+                 || (p.Description?.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase) ?? false))
+        ?? Enumerable.Empty<GtdProject>();
+
+    private IEnumerable<GtdContext> matchedContexts => contexts?
+        .Where(c => c.Name.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase))
+        ?? Enumerable.Empty<GtdContext>();
+
+    private static string statusOf(GtdItem task) => task.Status switch
+    {
+        GtdStatus.Inbox => "Inbox",
+        GtdStatus.NextAction => "Prochaine Action",
+        GtdStatus.Waiting => "En attente",
+        GtdStatus.Sometime => "Un jour / Peut-être",
+        GtdStatus.Done => "Réalisée",
+        GtdStatus.Abandoned => "Abandonnée",
+        _ => task.Status.ToString()
+    };
 
     private IEnumerable<GtdItem> results
     {
@@ -92,7 +146,35 @@
                          || (t.Note?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false))
                 // Les tâches actives d'abord, terminées/abandonnées en dernier
                 .OrderBy(t => t.Status == GtdStatus.Done || t.Status == GtdStatus.Abandoned ? 1 : 0)
-                .Take(12);
+                .Take(8);
+        }
+    }
+
+    private IEnumerable<GtdItem> projectResults
+    {
+        get
+        {
+            if (tasks == null || !hasQuery) return Enumerable.Empty<GtdItem>();
+            var projectIds = matchedProjects.Select(p => p.Id).ToHashSet();
+            if (projectIds.Count == 0) return Enumerable.Empty<GtdItem>();
+            return tasks
+                .Where(t => t.ProjectId.HasValue && projectIds.Contains(t.ProjectId.Value))
+                .OrderBy(t => t.Status == GtdStatus.Done || t.Status == GtdStatus.Abandoned ? 1 : 0)
+                .Take(4);
+        }
+    }
+
+    private IEnumerable<GtdItem> contextResults
+    {
+        get
+        {
+            if (tasks == null || !hasQuery) return Enumerable.Empty<GtdItem>();
+            var contextIds = matchedContexts.Select(c => c.Id).ToHashSet();
+            if (contextIds.Count == 0) return Enumerable.Empty<GtdItem>();
+            return tasks
+                .Where(t => t.ContextId.HasValue && contextIds.Contains(t.ContextId.Value))
+                .OrderBy(t => t.Status == GtdStatus.Done || t.Status == GtdStatus.Abandoned ? 1 : 0)
+                .Take(4);
         }
     }
 
@@ -103,6 +185,7 @@
 
         tasks = (await TaskService.GetItemsAsync()).ToList();
         projects = (await ProjectService.GetProjectsAsync()).ToList();
+        contexts = (await ContextService.GetContextsAsync()).ToList();
         isLoading = false;
         StateHasChanged();
     }

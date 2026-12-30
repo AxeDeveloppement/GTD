@@ -33,7 +33,7 @@
         }
         else
         {
-            var grouped = tasks
+            var grouped = SortTasks(tasks)
                 .GroupBy(t => NormalizeHorizon(t.Horizon))
                 .ToDictionary(g => g.Key, g => g.ToList());
 
@@ -96,6 +96,10 @@
         contexts = await ContextService.GetContextsAsync();
         await LoadTasksAsync();
     }
+
+    private static IEnumerable<GtdItem> SortTasks(IEnumerable<GtdItem> items) => items
+        .OrderBy(t => t.EnergyLevel <= 0 ? 3 : t.EnergyLevel)
+        .ThenByDescending(t => t.EstimatedTimeMinutes > 0 ? t.EstimatedTimeMinutes : 0);
 
     private async Task LoadTasksAsync()
     {

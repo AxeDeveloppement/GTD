@@ -9,12 +9,22 @@
 
 <div class="gtd-container">
     <div class="page-header">
-        <h2 class="page-title">En attente</h2>
-        <p class="page-subtitle">Les tâches bloquées par un événement externe ou déléguées.</p>
+        <div class="header-text">
+            <h2 class="page-title">En attente</h2>
+            <p class="page-subtitle">Les tâches bloquées par un événement externe ou déléguées.</p>
+        </div>
+        @if (displayTasks.Any())
+        {
+            <div class="sort-controls" role="group" aria-label="Trier les tâches">
+                <button class="sort-btn @(sortMode == SortMode.Default ? "active" : "")" @onclick="() => SetSort(SortMode.Default)">Par défaut</button>
+                <button class="sort-btn @(sortMode == SortMode.Date ? "active" : "")" @onclick="() => SetSort(SortMode.Date)">📅 Échéance</button>
+                <button class="sort-btn @(sortMode == SortMode.Alpha ? "active" : "")" @onclick="() => SetSort(SortMode.Alpha)">A → Z</button>
+            </div>
+        }
     </div>
 
     <div class="task-list">
-        @if (tasks == null)
+        @if (projects == null || contexts == null)
         {
             <div class="loading-state">
                 <div class="skeleton-item"></div>
@@ -22,7 +32,7 @@
                 <div class="skeleton-item"></div>
             </div>
         }
-        else if (!tasks.Any())
+        else if (!displayTasks.Any())
         {
             <div class="empty-state">
                 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
@@ -31,7 +41,7 @@
         }
         else
         {
-            @foreach (var task in tasks)
+            @foreach (var task in displayTasks)
             {
                 <TaskItemCard Task="task" Projects="projects" Contexts="contexts" OnTaskUpdated="HandleTaskUpdated" OnTaskDeleted="DeleteItemAsync" />
             }
@@ -40,9 +50,25 @@
 </div>
 
 @code {
-    private IEnumerable<GtdItem>? tasks;
+    private List<GtdItem> allWaiting = new();
     private List<GtdProject>? projects;
     private List<GtdContext>? contexts;
+
+    private enum SortMode { Default, Date, Alpha }
+
+    private SortMode sortMode = SortMode.Default;
+
+    // Liste affichée : recalculée à chaque render selon le mode de tri choisi.
+    private IEnumerable<GtdItem> tasks => allWaiting.Where(t => t.Status == GtdStatus.Waiting);
+
+    private IEnumerable<GtdItem> displayTasks => sortMode switch
+    {
+        SortMode.Date => tasks
+            .OrderBy(t => t.DueDate ?? DateTime.MaxValue)
+            .ThenBy(t => t.CreatedAt),
+        SortMode.Alpha => tasks.OrderBy(t => t.Title, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("fr-FR"), ignoreCase: true)),
+        _ => tasks
+    };
 
     protected override async Task OnInitializedAsync()
     {
@@ -51,10 +77,14 @@
         await LoadTasksAsync();
     }
 
+    private void SetSort(SortMode mode)
+    {
+        sortMode = mode;
+    }
+
     private async Task LoadTasksAsync()
     {
-        var allTasks = await TaskService.GetItemsAsync();
-        tasks = allTasks.Where(t => t.Status == GtdStatus.Waiting);
+        allWaiting = (await TaskService.GetItemsAsync()).ToList();
     }
 
     private async Task HandleTaskUpdated(GtdItem task)

@@ -2066,6 +2066,26 @@ code {
     justify-content: flex-end;
 }
 
+/* Wrapper titre + sous-titre dans un page-header avec contrôles à droite */
+.header-text {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Ligne de section avec titre à gauche et tri à droite (Archives) */
+.section-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin: 1.5rem 0 1rem;
+}
+
+.section-title-row .section-title {
+    margin: 0;
+}
+
 /* Safe-area insets: Android edge-to-edge / iOS notch. */
 .app-header { padding-top: env(safe-area-inset-top, 0px); }
 .app-main { padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px)); }
