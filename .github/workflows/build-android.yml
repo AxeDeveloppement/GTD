@@ -54,13 +54,20 @@ jobs:
           New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
           Copy-Item $src $dst -Force
           Write-Host "Staged $dst ($((Get-Item $dst).Length) bytes)"
+          # ANNOTATION (seul canal lisible sans login GitHub — logs & artifacts
+          # renvoient 403 anon) : empreinte du bundle stagé sur disque.
+          Write-Host "::warning::STAGE: src=$src dst=$dst size=$((Get-Item $dst).Length) sha=$((Get-FileHash $dst -Algorithm SHA256).Hash.Substring(0,16))"
 
       - name: Assert staged bundle exists on disk before publish
         shell: pwsh
         run: |
           $dst = "PersonalGTD.Android/wwwroot/css/bundle-scoped-generated.css"
-          if (-not (Test-Path $dst)) { Write-Error "ABSENT : $dst"; exit 1 }
+          if (-not (Test-Path $dst)) {
+            Write-Host "::error::PRE-PUBLISH: ABSENT sur disque: $dst"
+            Write-Error "ABSENT : $dst"; exit 1
+          }
           Write-Host "OK : $dst ($((Get-Item $dst).Length) bytes)"
+          Write-Host "::warning::PRE-PUBLISH: present size=$((Get-Item $dst).Length) sha=$((Get-FileHash $dst -Algorithm SHA256).Hash.Substring(0,16))"
 
       - name: Generate signing key
         run: |
@@ -75,6 +82,7 @@ jobs:
             -validity 10000
 
       - name: Publish APK (signed)
+        shell: pwsh
         run: |
           # Log complet capture sur disque (workspace, pas /tmp : les artifacts
           # ne sont lisibles que dans le workspace). Redirection *>* native
@@ -92,6 +100,23 @@ jobs:
             -p:AndroidSigningKeyAlias=personalgtd `
             -p:AndroidSigningKeyPass=android `
             -p:AndroidSigningStorePass=android *> publish-ci.log
+          # ANNOTATION : empreinte du fichier APRES publish (detecte toute
+          # ecrasure/suppression pendant le build, ex. cibles qui nettoient wwwroot).
+          $dst = "PersonalGTD.Android/wwwroot/css/bundle-scoped-generated.css"
+          if (Test-Path $dst) {
+            Write-Host "::warning::POST-PUBLISH: present size=$((Get-Item $dst).Length) sha=$((Get-FileHash $dst -Algorithm SHA256).Hash.Substring(0,16))"
+          } else {
+            Write-Host "::error::POST-PUBLISH: SUPPRIME pendant le publish: $dst"
+          }
+          # ANNOTATION : presence du log publish + extrait des avertissements GTD-CSS.
+          if (Test-Path publish-ci.log) {
+            Write-Host "::warning::PUBLISH-LOG: lines=$((Get-Content publish-ci.log | Measure-Object -Line).Lines)"
+            Select-String -Path publish-ci.log -Pattern "GTD-CSS" | Select-Object -First 5 | ForEach-Object {
+              Write-Host "::warning::PUBLISH-LOG: $($_.Line)"
+            }
+          } else {
+            Write-Host "::error::PUBLISH-LOG: absent"
+          }
           exit $LASTEXITCODE
 
       - name: Verify CSS isolation bundle is embedded in APK
