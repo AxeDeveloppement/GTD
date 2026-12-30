@@ -42,6 +42,12 @@
 - **csproj v5** : chemins en barres obliques dans `InjectScopedCssMauiAsset` (normalisation Windows).
 - À faire : commit + push → run #43 → lire les annotations via l'API publique.
 
+#### 🔀 Pivot PWA + arrêt des builds APK (2026-12-30 18:41 UTC)
+- **Décision utilisateur** : plus de build APK automatique ; orientation vers une **PWA**. Workflow [`build-android.yml`](.github/workflows/build-android.yml) passé en `workflow_dispatch` uniquement (déclenchement manuel possible si besoin). ⚠️ **La désactivation ne prend effet qu'après un `git push`** — 4 commits locaux en attente (skill Cinetic, sécurité mcp.json, ce journal).
+- **Sécurité** : `.roo/mcp.json` (contient la clé Tavily) retiré de l'index git et ajouté au `.gitignore` — la clé n'a **jamais** été pushée (vérifié sur tout l'historique). Commits `8a02734` + `b9de0b1`.
+- **Prochaine étape** : développement PWA (manifest, service worker, installabilité) + intégration de smart vidéos Cinetic dans l'interface.
+- **Cinetic — plan vidéos** : quelques « smart vidéos » (courtes, 16-22 s) à produire avec le skill puis intégrer dans l'interface (ex. heroes/sections de la Home, démo de fonctionnalités). Renders via `tools/.venv-cinetic/bin/python tools/cinetic-studio/scripts/…`, format 1920×1080@60fps par défaut.
+
 #### 🎬 Cinetic Studio installé (2026-12-30 18:30 UTC)
 - **Skill `cinetic-studio` v3.1** (Leonxlnx/cinetic, MIT) copié dans [`tools/cinetic-studio/`](tools/cinetic-studio/SKILL.md) — 1,1 Mo, 18 scripts Python de production vidéo (kinetic typography, VFX, montage, sound design).
 - **Venv dédié** [`tools/.venv-cinetic/`](tools/.venv-cinetic) (Python 3.12 via uv) : numpy 2.6.0, scipy 1.18.1, skia-python 144.1, uharfbuzz 0.57.0, opencv-python-headless 5.1.0. Ignoré par git (`.gitignore`).

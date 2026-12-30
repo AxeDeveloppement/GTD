@@ -1,8 +1,9 @@
 name: Build Android APK
 
+# ⛔ DÉSACTIVÉ (décision utilisateur 2026-12-30) : plus de build APK automatique,
+# le projet s'oriente vers une PWA. Déclenchement manuel uniquement via
+# l'onglet Actions (workflow_dispatch) si un APK est un jour nécessaire.
 on:
-  push:
-    branches: [ main ]
   workflow_dispatch:
 
 permissions:
