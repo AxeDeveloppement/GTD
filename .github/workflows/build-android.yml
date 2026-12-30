@@ -104,6 +104,12 @@ jobs:
       - name: Publish APK (signed)
         shell: pwsh
         run: |
+          # FIX run #46 : le publish INCREMENTAL recyclait un APK périmé
+          # (« projets à jour », log 12 lignes) alors que le bundle était
+          # présent sur disque. On purge bin/obj du projet Android pour
+          # FORCER une reconstruction complète — le glob wwwroot\** rescanne
+          # alors avec bundle-scoped-generated.css présent (versionné git).
+          Remove-Item -Recurse -Force PersonalGTD.Android/bin, PersonalGTD.Android/obj -ErrorAction SilentlyContinue
           # Log complet capture sur disque (workspace, pas /tmp : les artifacts
           # ne sont lisibles que dans le workspace). Redirection *>* native
           # PowerShell (pas de Tee-Object : verrou fichier avec cibles
