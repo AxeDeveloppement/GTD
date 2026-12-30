@@ -9,8 +9,15 @@
 
 <div class="gtd-container">
     <div class="page-header">
-        <h2 class="page-title">Prochaines Actions</h2>
-        <p class="page-subtitle">Les tâches physiques et visibles à effectuer dès que possible.</p>
+        <div class="header-text">
+            <h2 class="page-title">Prochaines Actions</h2>
+            <p class="page-subtitle">Les tâches physiques et visibles à effectuer dès que possible.</p>
+        </div>
+        <div class="sort-controls" role="group" aria-label="Trier les tâches">
+            <button class="sort-btn @(sortMode == SortMode.Default ? "active" : "")" @onclick='() => SetSort(SortMode.Default)' title="Ordre naturel">Par défaut</button>
+            <button class="sort-btn @(sortMode == SortMode.Energy ? "active" : "")" @onclick='() => SetSort(SortMode.Energy)' title="Du plus léger au plus intense">⚡ Énergie</button>
+            <button class="sort-btn @(sortMode == SortMode.Duration ? "active" : "")" @onclick='() => SetSort(SortMode.Duration)' title="Du plus rapide au plus long">⏱ Durée</button>
+        </div>
     </div>
 
     <div class="task-list">
@@ -40,6 +47,9 @@
 </div>
 
 @code {
+    private enum SortMode { Default, Energy, Duration }
+
+    private SortMode sortMode = SortMode.Default;
     private IEnumerable<GtdItem>? tasks;
     private List<GtdProject>? projects;
     private List<GtdContext>? contexts;
@@ -55,6 +65,25 @@
     {
         var allTasks = await TaskService.GetItemsAsync();
         tasks = allTasks.Where(t => t.Status == GtdStatus.NextAction);
+        ApplySort();
+    }
+
+    private void SetSort(SortMode mode)
+    {
+        sortMode = mode;
+        ApplySort();
+    }
+
+    /// <summary>Applique le tri courant (énergie croissante, durée croissante, ou ordre naturel).</summary>
+    private void ApplySort()
+    {
+        if (tasks == null) return;
+        tasks = sortMode switch
+        {
+            SortMode.Energy => tasks.OrderBy(t => t.EnergyLevel <= 0 ? 3 : t.EnergyLevel),
+            SortMode.Duration => tasks.OrderBy(t => t.EstimatedTimeMinutes <= 0 ? int.MaxValue : t.EstimatedTimeMinutes),
+            _ => tasks
+        };
     }
 
     private async Task HandleTaskUpdated(GtdItem task)

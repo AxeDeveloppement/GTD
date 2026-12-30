@@ -93,8 +93,26 @@
 
 .task-badges {
     display: flex;
-    gap: 0.5rem;
+    gap: 0.4rem;
     flex-wrap: wrap;
+    align-items: center;
+    margin-top: 0.65rem;
+}
+
+/* Allège la densité : les badges "vides" (non renseignés) passent en mode
+   fantôme discret, révélation au survol/focus de la carte. Moins de bruit visuel,
+   toutes les fonctionnalités restent accessibles. */
+.task-card .task-badges .badge-select.empty-time,
+.task-card .task-badges .badge-select.empty-date {
+    opacity: 0.45;
+    transition: opacity 0.2s ease;
+}
+
+.task-card:hover .task-badges .badge-select.empty-time,
+.task-card:hover .task-badges .badge-select.empty-date,
+.task-card .task-badges .badge-select:focus,
+.task-card .task-badges .badge-select:hover {
+    opacity: 1;
 }
 
 .badge-select {

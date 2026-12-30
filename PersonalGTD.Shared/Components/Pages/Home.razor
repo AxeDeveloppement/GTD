@@ -13,13 +13,20 @@
         <h2 class="page-title">Boîte de réception</h2>
         <p class="page-subtitle">Capturez tout ce qui demande votre attention.</p>
     </div>
-    @if (inboxTasks != null && inboxTasks.Any())
-    {
-        <button class="process-inbox-button" @onclick="() => showProcessor = true">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
-            Traiter l'Inbox (@inboxTasks.Count)
-        </button>
-    }
+    <div class="header-actions">
+        @if (inboxTasks != null && inboxTasks.Any())
+        {
+            <div class="sort-controls" role="group" aria-label="Trier les tâches">
+                <button class="sort-btn @(sortMode == SortMode.Default ? "active" : "")" @onclick='() => SetSort(SortMode.Default)' title="Ordre naturel">Par défaut</button>
+                <button class="sort-btn @(sortMode == SortMode.Energy ? "active" : "")" @onclick='() => SetSort(SortMode.Energy)' title="Du plus léger au plus intense">⚡ Énergie</button>
+                <button class="sort-btn @(sortMode == SortMode.Duration ? "active" : "")" @onclick='() => SetSort(SortMode.Duration)' title="Du plus rapide au plus long">⏱ Durée</button>
+            </div>
+            <button class="process-inbox-button" @onclick="() => showProcessor = true">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                Traiter l'Inbox (@inboxTasks.Count)
+            </button>
+        }
+    </div>
 </div>
 
 @if (showProcessor && inboxTasks != null && inboxTasks.Any())
@@ -87,12 +94,29 @@
 </div>
 
 @code {
+    private enum SortMode { Default, Energy, Duration }
+
+    private SortMode sortMode = SortMode.Default;
     private IEnumerable<GtdItem>? tasks;
     private List<GtdProject>? projects;
     private List<GtdContext>? contexts;
     private bool showProcessor;
 
-    private List<GtdItem> inboxTasks => tasks?.Where(t => t.Status == GtdStatus.Inbox).ToList() ?? new();
+    private List<GtdItem> inboxTasks
+    {
+        get
+        {
+            var list = tasks?.Where(t => t.Status == GtdStatus.Inbox).ToList() ?? new();
+            return sortMode switch
+            {
+                SortMode.Energy => list.OrderBy(t => t.EnergyLevel <= 0 ? 3 : t.EnergyLevel).ToList(),
+                SortMode.Duration => list.OrderBy(t => t.EstimatedTimeMinutes <= 0 ? int.MaxValue : t.EstimatedTimeMinutes).ToList(),
+                _ => list
+            };
+        }
+    }
+
+    private void SetSort(SortMode mode) => sortMode = mode;
     
     private string newTaskTitle = string.Empty;
     private Guid newProjectId = Guid.Empty;
