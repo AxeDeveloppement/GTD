@@ -76,6 +76,8 @@ jobs:
 
       - name: Publish APK (signed)
         run: |
+          # Log complet capture sur disque : en cas d'echec de la garde, on
+          # l'uploade comme artifact (telechargeable sans connexion GitHub).
           dotnet publish PersonalGTD.Android/PersonalGTD.Android.csproj `
             -c Release `
             -f net10.0-android `
@@ -87,7 +89,8 @@ jobs:
             -p:AndroidSigningKeyStore=$env:KEYSTORE_PATH `
             -p:AndroidSigningKeyAlias=personalgtd `
             -p:AndroidSigningKeyPass=android `
-            -p:AndroidSigningStorePass=android
+            -p:AndroidSigningStorePass=android 2>&1 | Tee-Object -FilePath /tmp/publish-ci.log
+          exit $LASTEXITCODE
 
       - name: Verify CSS isolation bundle is embedded in APK
         shell: bash
@@ -96,21 +99,46 @@ jobs:
           ls -la PersonalGTD.Android/wwwroot/css/ || true
           echo "--- Diagnostic : entrees css dans l'APK ---"
           unzip -l ./publish/*.apk | grep -i "\.css" || true
-          unzip -l ./publish/*.apk | grep "bundle-scoped-generated" || {
-            echo "::error::bundle-scoped-generated.css ABSENT de l'APK — les styles .razor.css seraient manquants (affichage brut). Verifier que 'dotnet build' Android a bien pose le fichier sur disque avant publish."
+          if ! unzip -l ./publish/*.apk | grep -q "bundle-scoped-generated"; then
+            echo "::error::bundle-scoped-generated.css ABSENT de l'APK — les styles .razor.css seraient manquants (affichage brut)."
             exit 1
-          }
+          fi
 
       - name: List published files
         shell: bash
         run: ls -la ./publish/
 
-      - name: Upload build logs on failure
+      # Artifact toujours utile : les logs job GitHub exigent une connexion,
+      # mais un artifact est telechargeable sans login. En cas d'echec, on
+      # capture la garde, le log publish (avec diagnostics MSBuild) et le
+      # contenu de l'APK pour diagnostic a distance.
+      - name: Collect diagnostic bundle
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p ./diagnostics
+          unzip -l ./publish/*.apk > ./diagnostics/apk-contents.txt || true
+          unzip -l ./publish/*.apk | grep -i "\.css" > ./diagnostics/apk-css-entries.txt || true
+          ls -laR ./diagnostics 2>/dev/null >> ./diagnostics/apk-contents.txt || true
+          echo "diagnostics ready"
+          ls -la ./diagnostics/
+
+      - name: Upload publish log on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: build-logs
+          path: |
+            ./diagnostics/
+            /tmp/publish-ci.log
+
+      - name: Upload build logs on failure (fallback publish dir)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs-fallback
           path: ./publish/
+          if-no-files-found: ignore
 
       - name: Upload APK to Release
         uses: softprops/action-gh-release@v2
