@@ -76,13 +76,36 @@
     </ItemGroup>
 
     <!-- Bundle CSS isolation : copie (nom stable) du bundle généré de la RCL,
-         même mécanisme que PersonalGTD.Web (cible CopyScopedCssBundle). -->
+         même mécanisme que PersonalGTD.Web (cible CopyScopedCssBundle).
+         ⚠️ CRITIQUE pour l'APK : sans ce fichier, index.html référence un
+         css/bundle-scoped-generated.css inexistant et les styles .razor.css
+         (isolation CSS) manquent → affichage brut sans mise en page.
+         Deux variantes : Build (dev/run) et publish. ATTENTION : pendant le
+         publish, ComputeResolvedStaticWebAssets (qui évalue les MauiAsset
+         wwwroot\**) s'exécute AVANT la cible Build du projet exécutant —
+         d'où une dépendance explicite BuildProjectReferences pour que la RCL
+         (et donc son bundle scopedcss) soit construite à temps. -->
     <Target Name="CopyScopedCssBundle" AfterTargets="Build">
-        <Copy SourceFiles="$(MSBuildProjectDirectory)\..\PersonalGTD.Shared\obj\$(Configuration)\$(TargetFramework)\scopedcss\bundle\PersonalGTD.Shared.styles.css"
+        <Copy SourceFiles="$(RclScopedCssBundle)"
               DestinationFiles="$(MSBuildProjectDirectory)\wwwroot\css\bundle-scoped-generated.css"
               SkipUnchangedFiles="false"
-              Condition="Exists('$(MSBuildProjectDirectory)\..\PersonalGTD.Shared\obj\$(Configuration)\$(TargetFramework)\scopedcss\bundle\PersonalGTD.Shared.styles.css')" />
+              Condition="Exists('$(RclScopedCssBundle)')" />
     </Target>
+
+    <Target Name="CopyScopedCssBundleForPublish" BeforeTargets="ComputeResolvedStaticWebAssets">
+        <MSBuild Projects="..\PersonalGTD.Shared\PersonalGTD.Shared.csproj"
+                 Targets="Build"
+                 Properties="Configuration=$(Configuration);TargetFramework=net10.0" />
+        <Copy SourceFiles="$(RclScopedCssBundle)"
+              DestinationFiles="$(MSBuildProjectDirectory)\wwwroot\css\bundle-scoped-generated.css"
+              SkipUnchangedFiles="false"
+              Condition="Exists('$(RclScopedCssBundle)')" />
+        <Warning Condition="!Exists('$(RclScopedCssBundle)')" Text="bundle scopedcss RCL introuvable : $(RclScopedCssBundle) — l'APK serait livré sans styles .razor.css" />
+    </Target>
+
+    <PropertyGroup>
+        <RclScopedCssBundle>$(MSBuildProjectDirectory)\..\PersonalGTD.Shared\obj\$(Configuration)\net10.0\scopedcss\bundle\PersonalGTD.Shared.styles.css</RclScopedCssBundle>
+    </PropertyGroup>
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.0" />
