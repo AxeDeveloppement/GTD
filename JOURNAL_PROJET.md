@@ -33,6 +33,15 @@
 
 ### ✅ Plan d'exécution — AVANCEMENT
 
+#### 🔬 Avancée locale majeure (2026-12-30, après runs #41/#42)
+- **Tests locaux v7/v8** : publish SANS `bundle-scoped-generated.css` sur disque → le fichier est **recréé pendant le build** par la cible `CopyScopedCssBundle` (AfterTargets=Build) ET embarqué dans l'APK (84538 octets) — la cible runtime + copie fonctionne même en scénario hostile local. Le publish incrémental court (log 12 lignes, « projets à jour ») réutilise les items du build précédent : premier publish d'une checkout CI vierge = comportement non reproduit localement.
+- **Découverte** : l'APK embarque déjà le bundle scoped CSS natif de la RCL via `assets/wwwroot/_content/PersonalGTD.Shared/PersonalGTD.Shared.<hash>.bundle.scp.css` (84538 octets) — le mécanisme d'isolation Blazor standard. `index.html` Android référence `css/bundle-scoped-generated.css` (notre copie).
+- **Run #42** : échec dès l'étape publish avec `Tee-Object` (verrou fichier avec cibles parallèles) → remplacé par redirection native `*> publish-ci.log` + `exit $LASTEXITCODE`.
+- **Artifact = impensable en anonyme** : téléchargement artifact en 403 même pour 434 octets. **Seul canal lisible sans login : annotations check-run** (`/commits/{sha}/check-runs`).
+- **Workflow v5** : garde réécrite en **annotations** `::warning::`/`::error::` (contenu `wwwroot/css` sur disque + toutes les entrées `.css` des APK publiés), publish `*> publish-ci.log`, artifact diagnostic réduit (diagnostics/ + publish-ci.log).
+- **csproj v5** : chemins en barres obliques dans `InjectScopedCssMauiAsset` (normalisation Windows).
+- À faire : commit + push → run #43 → lire les annotations via l'API publique.
+
 - [x] **Étape CI ajoutée** dans [`.github/workflows/build-android.yml`](.github/workflows/build-android.yml) : « Build RCL and stage scoped CSS bundle » (pwsh) — build `PersonalGTD.Shared -c Release` + copie du bundle vers `PersonalGTD.Android/wwwroot/css/bundle-scoped-generated.css` AVANT « Publish APK (signed) » ; message de la garde mis à jour.
 - [x] **csproj Android nettoyé** : cibles mortes retirées (`CopyScopedCssBundleForPublish`, `GtdDumpMauiAsset`), `CopyScopedCssBundle` (`AfterTargets="Build"`) conservée pour le dev local avec warning si bundle introuvable ; commentaire mis à jour avec la limite connue (globs évalués à l'évaluation du projet).
 - [x] **Vérification locale depuis état propre** (obj/bin supprimés, fichier copie supprimé, build RCL, copie manuelle, publish) : `assets/wwwroot/css/bundle-scoped-generated.css` (84538 octets) PRÉSENT dans `publish_output/com.axeldeveloppement.gtd-Signed.apk` ✅.

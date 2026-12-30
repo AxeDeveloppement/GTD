@@ -121,15 +121,18 @@
          l'EXÉCUTION — donc le fichier posé sur disque par l'étape CI
          « Build RCL and stage scoped CSS bundle » est garanti capturé, même
          si l'évaluation du projet a eu lieu avant sa création (runs #39/#40).
-         Condition d'existence : si le fichier est absent, on émet un warning
-         explicite (la garde CI échouera de toute façon). -->
+         ⚠️ Chemin AVEC SLASHES FORWARD : sur le runner Windows, un chemin
+         backslash passé à Exists()/Include dans une cible peut ne pas être
+         normalisé (runs #41/#42 : injection silencieusement non appliquée,
+         aucun message GTD-CSS dans les logs). MSBuild normalise les slashes
+         forward sur toutes les plateformes. -->
     <Target Name="InjectScopedCssMauiAsset" BeforeTargets="_MauiLooseItems;GetMauiItems">
         <PropertyGroup>
-            <GtdScopedCssBundlePath>$(MSBuildProjectDirectory)\wwwroot\css\bundle-scoped-generated.css</GtdScopedCssBundlePath>
+            <GtdScopedCssBundlePath>$(MSBuildProjectDirectory)/wwwroot/css/bundle-scoped-generated.css</GtdScopedCssBundlePath>
         </PropertyGroup>
         <Warning Condition="!Exists('$(GtdScopedCssBundlePath)')" Text="GTD-CSS : bundle-scoped-generated.css ABSENT au moment de InjectScopedCssMauiAsset — l'APK serait livré sans styles .razor.css" />
         <ItemGroup Condition="Exists('$(GtdScopedCssBundlePath)')">
-            <MauiAsset Include="$(GtdScopedCssBundlePath)" LogicalName="wwwroot\css\bundle-scoped-generated.css" />
+            <MauiAsset Include="$(GtdScopedCssBundlePath)" LogicalName="wwwroot/css/bundle-scoped-generated.css" />
         </ItemGroup>
         <Message Condition="Exists('$(GtdScopedCssBundlePath)')" Text="GTD-CSS : bundle-scoped-generated.css injecté comme MauiAsset ($(GtdScopedCssBundlePath))" Importance="high" />
     </Target>

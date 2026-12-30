@@ -76,8 +76,10 @@ jobs:
 
       - name: Publish APK (signed)
         run: |
-          # Log complet capture sur disque : en cas d'echec de la garde, on
-          # l'uploade comme artifact (telechargeable sans connexion GitHub).
+          # Log complet capture sur disque (workspace, pas /tmp : les artifacts
+          # ne sont lisibles que dans le workspace). Redirection *>* native
+          # PowerShell (pas de Tee-Object : verrou fichier avec cibles
+          # paralleles — run #42 : publish KO des l'usage de Tee-Object).
           dotnet publish PersonalGTD.Android/PersonalGTD.Android.csproj `
             -c Release `
             -f net10.0-android `
@@ -89,37 +91,56 @@ jobs:
             -p:AndroidSigningKeyStore=$env:KEYSTORE_PATH `
             -p:AndroidSigningKeyAlias=personalgtd `
             -p:AndroidSigningKeyPass=android `
-            -p:AndroidSigningStorePass=android 2>&1 | Tee-Object -FilePath /tmp/publish-ci.log
+            -p:AndroidSigningStorePass=android *> publish-ci.log
           exit $LASTEXITCODE
 
       - name: Verify CSS isolation bundle is embedded in APK
         shell: bash
         run: |
+          # DIAGNOSTIC EN ANNOTATIONS : les logs job ET artifacts exigent un
+          # login GitHub (403 anon — runs #41/#42). Seuls les ::error::/::warning::
+          # apparaissent via l'API publique /commits/{sha}/check-runs.
           echo "--- Diagnostic : contenu wwwroot/css sur disque ---"
-          ls -la PersonalGTD.Android/wwwroot/css/ || true
-          echo "--- Diagnostic : entrees css dans l'APK ---"
-          unzip -l ./publish/*.apk | grep -i "\.css" || true
+          for f in PersonalGTD.Android/wwwroot/css/*; do
+            echo "::warning::DISK css: $(basename "$f") $(stat -c%s "$f") bytes"
+          done
+          echo "--- Diagnostic : entrees .css dans les APK publies ---"
+          for a in ./publish/*.apk; do
+            echo "::warning::APK: $a"
+            unzip -l "$a" | grep -i "\.css" | while read -r line; do
+              echo "::warning::APK-ENTRY: $line"
+            done
+          done
           if ! unzip -l ./publish/*.apk | grep -q "bundle-scoped-generated"; then
             echo "::error::bundle-scoped-generated.css ABSENT de l'APK — les styles .razor.css seraient manquants (affichage brut)."
             exit 1
           fi
+          echo "::notice::Garde CSS OK : bundle-scoped-generated.css present dans l'APK"
 
       - name: List published files
         shell: bash
         run: ls -la ./publish/
 
-      # Artifact toujours utile : les logs job GitHub exigent une connexion,
-      # mais un artifact est telechargeable sans login. En cas d'echec, on
-      # capture la garde, le log publish (avec diagnostics MSBuild) et le
-      # contenu de l'APK pour diagnostic a distance.
+      # Artifact PETIT et telechargeable sans login GitHub (les logs job
+      # exigent une connexion). NE PAS uploader ./publish/ : 600 Mo d'APK
+      # font echouer le zip anon (run #41 : artifact 137 Mo bloque en 403).
       - name: Collect diagnostic bundle
         if: always()
         shell: bash
         run: |
-          mkdir -p ./diagnostics
-          unzip -l ./publish/*.apk > ./diagnostics/apk-contents.txt || true
-          unzip -l ./publish/*.apk | grep -i "\.css" > ./diagnostics/apk-css-entries.txt || true
-          ls -laR ./diagnostics 2>/dev/null >> ./diagnostics/apk-contents.txt || true
+          mkdir -p diagnostics
+          if ls ./publish/*.apk >/dev/null 2>&1; then
+            unzip -l ./publish/*.apk > diagnostics/apk-contents.txt || true
+            unzip -l ./publish/*.apk | grep -i "\.css" > diagnostics/apk-css-entries.txt || true
+          else
+            echo "AUCUN APK dans ./publish" > diagnostics/apk-contents.txt
+          fi
+          {
+            echo "=== contenu wwwroot/css sur disque ==="
+            ls -la PersonalGTD.Android/wwwroot/css/ || true
+            echo "=== fichiers racine workspace ==="
+            ls -la . || true
+          } > diagnostics/disk-and-root.txt
           echo "diagnostics ready"
           ls -la ./diagnostics/
 
@@ -129,16 +150,9 @@ jobs:
         with:
           name: build-logs
           path: |
-            ./diagnostics/
-            /tmp/publish-ci.log
-
-      - name: Upload build logs on failure (fallback publish dir)
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-logs-fallback
-          path: ./publish/
-          if-no-files-found: ignore
+            diagnostics/
+            publish-ci.log
+          if-no-files-found: warn
 
       - name: Upload APK to Release
         uses: softprops/action-gh-release@v2
