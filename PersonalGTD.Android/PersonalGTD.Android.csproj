@@ -75,25 +75,23 @@
         <MauiAsset Include="..\PersonalGTD.Shared\wwwroot\**" LogicalName="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
 
-    <!-- Bundle CSS isolation : copie (nom stable) du bundle généré de la RCL,
-         même mécanisme que PersonalGTD.Web (cible CopyScopedCssBundle).
-         ⚠️ CRITIQUE pour l'APK : sans ce fichier, index.html référence un
-         css/bundle-scoped-generated.css inexistant et les styles .razor.css
-         (isolation CSS) manquent → affichage brut sans mise en page.
-
-         ⚠️ LIMITE CONNUE : les globs d'items (MauiAsset wwwroot\**) sont
-         évalués à l'ÉVALUATION du projet, avant toute exécution de cible.
-         Cette cible (AfterTargets=Build) ne suffit donc PAS pour un
-         `dotnet publish` sur checkout propre (CI) — aucune cible MSBuild
-         BeforeTargets ne s'exécute fiablement pendant publish (prouvé via
-         logs -v:n). Le correctif fiable est l'étape CI "Build RCL and
-         stage scoped CSS bundle" dans .github/workflows/build-android.yml,
-         qui pose le fichier sur DISQUE avant que dotnet publish ne démarre.
-         Cette cible reste utile en dev local (dotnet build + run). -->
+    <!-- Bundle CSS isolation : le glob d'évaluation MauiAsset Include="wwwroot\**"
+         ne voit QUE les fichiers présents sur disque AU MOMENT DE L'ÉVALUATION
+         du projet (qui a lieu AVANT toute exécution de cible, y compris dans
+         dotnet publish — prouvé via logs -v:n et dump @(MauiAsset)). La cible
+         Build (dev local) rafraîchit la copie ; côté CI, l'étape "Build RCL and
+         stage scoped CSS bundle" du workflow pose le fichier sur disque AVANT
+         que dotnet publish ne soit lancé (seul mécanisme fiable).
+         ⚠️ CRITIQUE : sans wwwroot/css/bundle-scoped-generated.css, index.html
+         référence un fichier inexistant → styles .razor.css manquants → affichage
+         brut. La garde CI (build-android.yml) vérifie sa présence dans l'APK. -->
     <PropertyGroup>
         <RclScopedCssBundle>$(MSBuildProjectDirectory)\..\PersonalGTD.Shared\obj\$(Configuration)\net10.0\scopedcss\bundle\PersonalGTD.Shared.styles.css</RclScopedCssBundle>
     </PropertyGroup>
 
+    <!-- S'exécute APRÈS la construction de la RCL référencée (Build dépend de
+         ResolveProjectReferences → la RCL est construite avant) : la copie est
+         donc fraîche pour le build SUIVANT, et pour le dev local immédiat. -->
     <Target Name="CopyScopedCssBundle" AfterTargets="Build">
         <Copy SourceFiles="$(RclScopedCssBundle)"
               DestinationFiles="$(MSBuildProjectDirectory)\wwwroot\css\bundle-scoped-generated.css"

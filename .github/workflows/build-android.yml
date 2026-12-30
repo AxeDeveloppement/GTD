@@ -27,15 +27,20 @@ jobs:
       - name: Install MAUI workload
         run: dotnet workload install maui
 
-      - name: Restore dependencies
-        run: dotnet restore PersonalGTD.Android/PersonalGTD.Android.csproj
-
       # CRITIQUE : les globs MauiAsset Include="wwwroot\**" du projet Android sont
-      # évaluées à l'évaluation du projet. Sur un checkout CI propre, la copie du
-      # bundle scoped CSS (.razor.css isolés) n'existe pas encore sur disque →
-      # jamais embarquée dans l'APK → app sans style. On construit donc la RCL et
-      # on pose le fichier AVANT dotnet publish (aucune cible MSBuild BeforeTargets
-      # ne s'exécute fiablement pendant publish — prouvé via logs -v:n).
+      # évaluées à l'ÉVALUATION du projet, AVANT toute exécution de cible —
+      # y compris pendant dotnet publish. Sur checkout CI propre, la copie du
+      # bundle scoped CSS (.razor.css isolés, gitignorée) n'existe pas encore
+      # sur disque → jamais embarquée dans l'APK → app sans style (apk-32..36).
+      # Étape 1 : compiler la RCL produit obj/.../PersonalGTD.Shared.styles.css.
+      # Étape 2 : on le copie sur disque AVANT que le projet Android ne soit
+      # évalué par dotnet publish (prouvé : seule la présence sur disque au
+      # moment de l'évaluation capture le glob ; les cibles MSBuild BeforeTargets
+      # ne tournent pas pendant publish).
+      # Étape 3 : publish avec -nodereuse:false — un nœud MSBuild mis en cache
+      # pendant restore (quand le fichier était absent) pourrait sinon réinjecter
+      # une évaluation périmée. Soupçon principal de l'échec du run #39
+      # (staging réussi mais bundle toujours absent de l'APK).
       - name: Build RCL and stage scoped CSS bundle
         shell: pwsh
         run: |
@@ -49,6 +54,13 @@ jobs:
           New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
           Copy-Item $src $dst -Force
           Write-Host "Staged $dst ($((Get-Item $dst).Length) bytes)"
+
+      - name: Assert staged bundle exists on disk before publish
+        shell: pwsh
+        run: |
+          $dst = "PersonalGTD.Android/wwwroot/css/bundle-scoped-generated.css"
+          if (-not (Test-Path $dst)) { Write-Error "ABSENT : $dst"; exit 1 }
+          Write-Host "OK : $dst ($((Get-Item $dst).Length) bytes)"
 
       - name: Generate signing key
         run: |
@@ -68,6 +80,7 @@ jobs:
             -c Release `
             -f net10.0-android `
             -o ./publish `
+            -nodereuse:false `
             -p:AndroidPackageFormat=apk `
             -p:EmbedAssembliesIntoApk=true `
             -p:AndroidKeyStore=true `
@@ -79,8 +92,12 @@ jobs:
       - name: Verify CSS isolation bundle is embedded in APK
         shell: bash
         run: |
+          echo "--- Diagnostic : contenu wwwroot/css sur disque ---"
+          ls -la PersonalGTD.Android/wwwroot/css/ || true
+          echo "--- Diagnostic : entrees css dans l'APK ---"
+          unzip -l ./publish/*.apk | grep -i "\.css" || true
           unzip -l ./publish/*.apk | grep "bundle-scoped-generated" || {
-            echo "::error::bundle-scoped-generated.css ABSENT de l'APK — les styles .razor.css seraient manquants (affichage brut). Voir l'etape 'Build RCL and stage scoped CSS bundle'."
+            echo "::error::bundle-scoped-generated.css ABSENT de l'APK — les styles .razor.css seraient manquants (affichage brut). Verifier que 'dotnet build' Android a bien pose le fichier sur disque avant publish."
             exit 1
           }
 
