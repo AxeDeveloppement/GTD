@@ -68,7 +68,22 @@
         <MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
 
         <!-- Blazor wwwroot assets (locaux : index.html, favicon...) -->
-        <MauiAsset Include="wwwroot\**" LogicalName="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" />
+        <MauiAsset Include="wwwroot\**"
+                   Exclude="wwwroot\css\bundle-scoped-generated.css"
+                   LogicalName="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" />
+
+        <!-- Bundle CSS isolation : include EXPLICITE (pas via wwwroot\**).
+             Raison : les globs d'items sont évalués à l'ÉVALUATION du projet,
+             avant toute cible — un fichier créé/copé par une cible (ou par une
+             étape CI juste avant publish) n'est pas garanti d'être capturé par
+             le glob (échecs CI runs #39/#40 malgré présence sur disque au
+             moment du publish). Un Include nommé résolu à l'exécution par la
+             cible ci-dessous est deterministic. Le fichier est EXCLU du glob
+             wwwroot\** pour éviter tout doublon.
+             ⚠️ CRITIQUE : sans ce fichier, index.html référence un CSS
+             inexistant → styles .razor.css manquants → affichage brut.
+             La garde CI (build-android.yml) vérifie sa présence dans l'APK. -->
+        <GtdScopedCssBundle Include="wwwroot\css\bundle-scoped-generated.css" />
 
         <!-- Assets CSS partagés : source unique dans PersonalGTD.Shared/wwwroot/css
              (plus de copie manuelle entre Web et Android) -->
@@ -98,6 +113,25 @@
               SkipUnchangedFiles="false"
               Condition="Exists('$(RclScopedCssBundle)')" />
         <Warning Condition="!Exists('$(RclScopedCssBundle)')" Text="bundle scopedcss RCL introuvable : $(RclScopedCssBundle) — l'APK serait livré sans styles .razor.css" />
+    </Target>
+
+    <!-- Injecte le bundle scoped CSS comme MauiAsset APRÈS l'évaluation des
+         globs (Ici : avant GetMauiItems/_MauiLooseItems qui collectent les
+         MauiAsset). Contrairement aux globs, cette injection est résolue à
+         l'EXÉCUTION — donc le fichier posé sur disque par l'étape CI
+         « Build RCL and stage scoped CSS bundle » est garanti capturé, même
+         si l'évaluation du projet a eu lieu avant sa création (runs #39/#40).
+         Condition d'existence : si le fichier est absent, on émet un warning
+         explicite (la garde CI échouera de toute façon). -->
+    <Target Name="InjectScopedCssMauiAsset" BeforeTargets="_MauiLooseItems;GetMauiItems">
+        <PropertyGroup>
+            <GtdScopedCssBundlePath>$(MSBuildProjectDirectory)\wwwroot\css\bundle-scoped-generated.css</GtdScopedCssBundlePath>
+        </PropertyGroup>
+        <Warning Condition="!Exists('$(GtdScopedCssBundlePath)')" Text="GTD-CSS : bundle-scoped-generated.css ABSENT au moment de InjectScopedCssMauiAsset — l'APK serait livré sans styles .razor.css" />
+        <ItemGroup Condition="Exists('$(GtdScopedCssBundlePath)')">
+            <MauiAsset Include="$(GtdScopedCssBundlePath)" LogicalName="wwwroot\css\bundle-scoped-generated.css" />
+        </ItemGroup>
+        <Message Condition="Exists('$(GtdScopedCssBundlePath)')" Text="GTD-CSS : bundle-scoped-generated.css injecté comme MauiAsset ($(GtdScopedCssBundlePath))" Importance="high" />
     </Target>
 
     <ItemGroup>
