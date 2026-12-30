@@ -120,73 +120,62 @@ jobs:
           }
           exit $LASTEXITCODE
 
+      # GARDE FINALE — FIX runs #46/#48/#49 : unzip N'EXISTE PAS sur le runner
+      # Windows (bash Git-for-Windows l'a mais pas le PATH ; les boucles
+      # `unzip|while` sous pipefail tuait les annotations). On lit l'APK en
+      # pwsh avec System.IO.Compression.ZipFile — fiable sur toutes plateformes.
       - name: Verify CSS isolation bundle is embedded in APK
-        shell: bash
+        shell: pwsh
         run: |
-          # DIAGNOSTIC EN ANNOTATIONS : les logs job ET artifacts exigent un
-          # login GitHub (403 anon — runs #41/#42). Seuls les ::error::/::warning::
-          # apparaissent via l'API publique /commits/{sha}/check-runs.
-          echo "--- Diagnostic : contenu wwwroot/css sur disque ---"
-          for f in PersonalGTD.Android/wwwroot/css/*; do
-            echo "::warning::DISK css: $(basename "$f") $(stat -c%s "$f") bytes"
-          done
-          echo "--- Diagnostic : entrees .css dans l'APK signe publie ---"
-          # Un seul APK examine (le signe) : evite le doublon d'annotations.
-          a=$(ls ./publish/*Signed*.apk ./publish/*.apk 2>/dev/null | head -1)
-          if [ -n "$a" ]; then
-            echo "::warning::APK: $a"
-            unzip -l "$a" | grep -iE "\.css|wwwroot/css" | while read -r line; do
-              echo "::warning::APK-ENTRY: $line"
-            done
-            echo "--- Diagnostic : assets wwwroot de l'APK (comptage) ---"
-            N=$(unzip -l "$a" | grep -c "assets/wwwroot/")
-            echo "::warning::APK-WWWROOT-COUNT: $N"
-          else
-            echo "::error::AUCUN APK trouve dans ./publish"
-          fi
-          if ! unzip -l ./publish/*.apk | grep -q "bundle-scoped-generated"; then
-            echo "::error::bundle-scoped-generated.css ABSENT de l'APK — les styles .razor.css seraient manquants (affichage brut)."
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $a = Get-ChildItem ./publish/*Signed*.apk, ./publish/*.apk -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $a) { Write-Host "::error::AUCUN APK trouve dans ./publish"; exit 1 }
+          Write-Host "::warning::APK: $($a.Name) ($($a.Length) octets)"
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($a.FullName)
+          $found = $zip.Entries | Where-Object { $_.FullName -eq 'assets/wwwroot/css/bundle-scoped-generated.css' }
+          $zip.Dispose()
+          if (-not $found) {
+            Write-Host "::error::bundle-scoped-generated.css ABSENT de l'APK — styles .razor.css manquants (affichage brut)."
             exit 1
-          fi
-          echo "::notice::Garde CSS OK : bundle-scoped-generated.css present dans l'APK"
+          }
+          Write-Host "::warning::GARDE-OK: assets/wwwroot/css/bundle-scoped-generated.css present ($($found.Length) octets)"
+          Write-Host "::notice::Garde CSS OK : bundle present dans l'APK"
 
       - name: List published files
-        shell: bash
-        run: ls -la ./publish/
+        shell: pwsh
+        run: Get-ChildItem ./publish | Format-Table Name, Length -AutoSize | Out-String | Write-Host
 
-      # CORRECTIFS runs #46/#48 (boucles `unzip|grep|while` sous pipefail :
-      # le while tuait les annotations ; publish log 46 lignes sans GTD-CSS) :
-      # 1) diagnostics EN ANNOTATIONS DIRECTES (pas de pipeline dans while) ;
-      # 2) publish-ci.log COMPLET dans le log de l'étape (le fichier seul est
-      #    bloqué anon, les lignes echoed par Write-Host passent) ;
-      # 3) diagnostic obj : dump des MauiAsset résolus + trace du glob.
+      # FIX run #49 : unzip n'existe PAS sur le runner Windows (commande
+      # introuvable → toutes les annotations APK-CSS manquaient, et la garde
+      # bash échouait sur `unzip` KO). On utilise [System.IO.Compression.ZipFile].
+      # Les 80 lignes du log publish sont annotées (pas de troncature).
       - name: Collect diagnostics
         if: always()
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Continue'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
           $log = "publish-ci.log"
           if (Test-Path $log) {
-            Write-Host "::warning::PUBLISH-LOG-FULL: $($((Get-Content $log) | Measure-Object -Line).Lines) lignes — premieres 40 :"
-            Get-Content $log -TotalCount 40 | ForEach-Object { Write-Host "::warning::LOG| $($_.TrimEnd())" }
-            Write-Host "::warning::PUBLISH-LOG-FULL: 40 dernieres :"
-            Get-Content $log | Select-Object -Last 40 | ForEach-Object { Write-Host "::warning::LOG| $($_.TrimEnd())" }
+            $lines = Get-Content $log
+            Write-Host "::warning::PUBLISH-LOG-FULL: $($lines.Count) lignes :"
+            foreach ($l in $lines) { Write-Host "::warning::LOG| $($l.TrimEnd())" }
           }
           $a = Get-ChildItem ./publish/*.apk -ErrorAction SilentlyContinue | Select-Object -First 1
           if ($a) {
-            $names = & unzip -l $a.FullName 2>$null | Where-Object { $_ -match "\.css" }
-            if ($names) { $names | ForEach-Object { Write-Host "::warning::APK-CSS: $($_.Trim())" } }
-            else { Write-Host "::error::APK-CSS: AUCUNE entree .css listee (unzip KO ?)" }
+            try {
+              $zip = [System.IO.Compression.ZipFile]::OpenRead($a.FullName)
+              $css = $zip.Entries | Where-Object { $_.FullName -match '\.css' }
+              $zip.Dispose()
+              foreach ($e in $css) { Write-Host "::warning::APK-CSS: $($e.FullName) $($e.Length)" }
+              if (-not $css) { Write-Host "::error::APK-CSS: AUCUNE entree .css dans $($a.Name)" }
+            } catch {
+              Write-Host "::error::APK-CSS: lecture ZIP impossible : $($_.Exception.Message)"
+            }
           } else {
             Write-Host "::error::APK: aucun APK dans ./publish"
           }
-          $marker = "PersonalGTD.Android/obj/Release/net10.0/android"
-          if (Test-Path $marker) {
-            Get-ChildItem $marker -Recurse -Filter "files.txt" -ErrorAction SilentlyContinue |
-              Select-Object -First 1 | ForEach-Object {
-                Write-Host "::warning::OBJ files.txt present: $($_.FullName) ($($_.Length) octets)"
-              }
-          }
-          Write-Host "::warning::DIAG-FIN: workspace=$(Get-Location) publish-existe=$(Test-Path ./publish)"
           if (Test-Path ./publish) { Get-ChildItem ./publish | ForEach-Object { Write-Host "::warning::PUBLISH| $($_.Name) $($_.Length)" } }
 
       # Artifact TOUJOURS uploadé : diagnostics + log publish complet.
