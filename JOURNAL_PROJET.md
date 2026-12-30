@@ -22,6 +22,12 @@
 
 ## ✅ Ce qui a été fait (cette session)
 
+- **🖱️ Passe UX/UI n°4 — drag & drop carte → sidebar (tri GTD par le geste)** — implémenté, build 0 erreur, vérifié navigateur (DragEvents synthétiques Playwright, 0 erreur console) :
+  1. **Cartes déplaçables** : [`TaskItemCard.razor`](PersonalGTD.Shared/Components/TaskItemCard.razor) — attribut HTML5 `draggable` + paramètre `IsDraggable` (défaut true) ; `@ondragstart` dépose une `DotNetObjectReference` + le statut courant côté JS (`__gtdSetDragCard`), tooltip « Glissez vers la barre latérale pour changer le statut », curseurs grab/grabbing ([`TaskItemCard.razor.css`](PersonalGTD.Shared/Components/TaskItemCard.razor.css:5)).
+  2. **5 cibles de drop dans la sidebar** : [`Sidebar.razor`](PersonalGTD.Shared/Components/Layout/Sidebar.razor) — Inbox, Prochaines Actions, En attente, Un jour portent `data-drop-status` ; Archives = « Lâcher une tâche ici → Réalisée ».
+  3. **Highlight pendant le glisser** : listeners délégués document dans [`quick-search.js`](PersonalGTD.Shared/wwwroot/js/quick-search.js) (dragover/dragleave/drop/dragend) ajoutent `.drop-target` (bordure violette pointillée, [`Sidebar.razor.css`](PersonalGTD.Shared/Components/Layout/Sidebar.razor.css)) ; la cible n'est jamais surlignée si son statut égale celui de la carte (anti-gaspillage).
+  4. **Sécurité** : statut re-vérifié au drop (`ApplyDropAsync` `[JSInvokable]` parse l'enum, ignore si inchangé) ; nettoyage JS à `dragend` + `DisposeAsync` de la carte (WebView). Vérifié : carte « Noter les idées pour le blog » déplacée Inbox → Prochaines Actions, tooltip présente sur la carte déposée.
+
 - **⌨️ Passe UX/UI n°3 — micro-ergonomie clavier (capture instantanée + raccourcis)** — 4 chantiers implémentés, build 0 erreur, vérifiés navigateur (Playwright, session demo) :
   1. **Ctrl+K avec focus immédiat** : [`quick-search.js`](PersonalGTD.Shared/wwwroot/js/quick-search.js:15) — `focusQuickSearchInput()` réessaie via `requestAnimationFrame` (15 frames max) car le panneau n'existe qu'après le rendu Blazor ; le champ est focus dès l'ouverture (vérifié : `focused: true`).
   2. **Raccourci « N » = capture rapide** : touche globale (hors champs de saisie, sans modificateurs, aucun panneau ouvert) qui ouvre le panneau du FAB et focus son champ ; tooltip « Nouvelle tâche (raccourci : N) » sur le bouton.

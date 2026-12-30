@@ -61,6 +61,64 @@
         if (fab) { e.preventDefault(); fab.click(); }
     });
 
+    // Passe UX/UI n°4 — drag & drop « carte → barre latérale » :
+    // une carte de tâche (HTML5 draggable) est lâchée sur une entrée de nav
+    // pour changer son statut GTD (le tri inbox classique, en un geste).
+    // Chaque carte dépose sa paire (référence .NET + statut courant) via
+    // __gtdSetDragCard ; le statut est re-vérifié au drop (la carte doit
+    // toujours être visible dans la page — anti obsolescence).
+    window.__gtdDragCard = null;
+    window.__gtdSetDragCard = function (dotNetRef, status) {
+        window.__gtdDragCard = { ref: dotNetRef, status: status };
+    };
+    window.__gtdClearDragCard = function (dotNetRef) {
+        if (window.__gtdDragCard && window.__gtdDragCard.ref === dotNetRef) window.__gtdDragCard = null;
+    };
+
+    function navItemFrom(target) {
+        return target && target.closest ? target.closest('.nav-item[data-drop-status]') : null;
+    }
+
+    document.addEventListener('dragover', function (e) {
+        if (!window.__gtdDragCard || !window.__gtdDragCard.ref) return;
+        var navItem = navItemFrom(e.target);
+        if (!navItem) return;
+        // Cible pertinente uniquement si le statut visé diffère du statut courant.
+        if (navItem.getAttribute('data-drop-status') === window.__gtdDragCard.status) return;
+        e.preventDefault(); // autorise le drop
+        e.dataTransfer.dropEffect = 'move';
+        navItem.classList.add('drop-target');
+    });
+
+    document.addEventListener('dragleave', function (e) {
+        var navItem = navItemFrom(e.target);
+        if (navItem) navItem.classList.remove('drop-target');
+    });
+
+    document.addEventListener('drop', function (e) {
+        var navItem = navItemFrom(e.target);
+        if (navItem) {
+            e.preventDefault();
+            navItem.classList.remove('drop-target');
+        }
+        if (!window.__gtdDragCard || !navItem) return;
+        e.preventDefault();
+        var status = navItem.getAttribute('data-drop-status');
+        var drag = window.__gtdDragCard;
+        // Anti obsolescence : ne appliquer que si le statut de la carte n'a pas changé.
+        if (drag.status === status) return;
+        var ref = drag.ref;
+        window.__gtdDragCard = null;
+        Promise.resolve(ref.invokeMethodAsync('ApplyDropAsync', status))['catch'](function () { });
+    });
+
+    document.addEventListener('dragend', function () {
+        window.__gtdDragCard = null;
+        document.querySelectorAll('.nav-item.drop-target').forEach(function (el) {
+            el.classList.remove('drop-target');
+        });
+    });
+
     document.addEventListener('keydown', function (e) {
         if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
             // Ignorer si un panneau de saisie est déjà ouvert (Échap le refermera).

@@ -1,6 +1,8 @@
 @using PersonalGTD.Shared.Models
+@implements IAsyncDisposable
+@inject Microsoft.JSInterop.IJSRuntime JS
 
-<div class="task-card @(Task.Status == GtdStatus.Done || Task.Status == GtdStatus.Abandoned ? "completed" : "") @(IsHighlighted ? "highlighted-task" : "")" id="task-@(Task.Id)">
+<div class="task-card @(Task.Status == GtdStatus.Done || Task.Status == GtdStatus.Abandoned ? "completed" : "") @(IsHighlighted ? "highlighted-task" : "") @(IsDraggable ? "draggable-card" : "")" id="task-@(Task.Id)" draggable="@(IsDraggable ? "true" : "false")" @ondragstart="OnDragStart" @ondragend="OnDragEnd" title="@(IsDraggable ? "Glissez vers la barre latérale pour changer le statut" : null)">
     <div class="task-content">
         <div class="task-title" @onclick="OpenModal">@Task.Title</div>
         @if (Task.Status == GtdStatus.Waiting && !string.IsNullOrWhiteSpace(Task.WaitingFor))
@@ -173,9 +175,58 @@
     [Parameter] public IEnumerable<GtdProject>? Projects { get; set; }
     [Parameter] public IEnumerable<GtdContext>? Contexts { get; set; }
     [Parameter] public bool IsHighlighted { get; set; } = false;
-    
+
     [Parameter] public EventCallback<GtdItem> OnTaskUpdated { get; set; }
     [Parameter] public EventCallback<Guid> OnTaskDeleted { get; set; }
+
+    /// <summary>Carte déplaçable : glisser vers une entrée de la sidebar change le statut (passe UX/UI n°4).</summary>
+    [Parameter] public bool IsDraggable { get; set; } = true;
+
+    // Référence JS déposée par carte (dragstart) pour le drop sur la sidebar.
+    // Chaque instance dépose SA référence + son statut courant ; JS re-vérifie
+    // le statut au drop (anti obsolescence : carte rendue obsolète ignorée).
+    private DotNetObjectReference<TaskItemCard>? selfRef;
+
+    protected void OnDragStart()
+    {
+        if (!IsDraggable) return;
+        selfRef?.Dispose();
+        selfRef = DotNetObjectReference.Create(this);
+        // Fire-and-forget : la référence doit être déposée avant le premier dragover.
+        _ = JS.InvokeVoidAsync("__gtdSetDragCard", selfRef, Task.Status.ToString());
+    }
+
+    private void OnDragEnd()
+    {
+        if (selfRef != null)
+        {
+            _ = JS.InvokeVoidAsync("__gtdClearDragCard", selfRef);
+            selfRef.Dispose();
+            selfRef = null;
+        }
+    }
+
+    /// <summary>Appelée depuis JS quand une carte est lâchée sur une entrée de la sidebar.</summary>
+    [JSInvokable]
+    public async Task ApplyDropAsync(string statusName)
+    {
+        if (Enum.TryParse<GtdStatus>(statusName, out var newStatus) && Task.Status != newStatus)
+        {
+            Task.Status = newStatus;
+            await OnTaskUpdated.InvokeAsync(Task);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (selfRef != null)
+        {
+            try { await JS.InvokeVoidAsync("__gtdClearDragCard", selfRef); } catch { /* WebView déjà détruite */ }
+            selfRef.Dispose();
+            selfRef = null;
+        }
+        GC.SuppressFinalize(this);
+    }
 
     private async Task ChangeStatus(ChangeEventArgs e)
     {

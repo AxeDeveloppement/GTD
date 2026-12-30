@@ -18,7 +18,7 @@
     <div class="sidebar-content">
         <div class="nav-section">
             <h3>Collecte</h3>
-            <NavLink class="nav-item" href="" Match="NavLinkMatch.All" @onclick="CloseSidebar">
+            <NavLink class="nav-item" href="" Match="NavLinkMatch.All" data-drop-status="Inbox" title="Lâcher une tâche ici → Inbox" @onclick="CloseSidebar">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg>
                 <span>Inbox</span>
             </NavLink>
@@ -34,11 +34,11 @@
                     <span class="nav-badge" title="@ProjectsNoActionCount projet(s) sans prochaine action">⚠️ @ProjectsNoActionCount</span>
                 }
             </NavLink>
-            <NavLink class="nav-item" href="next-actions" @onclick="CloseSidebar">
+            <NavLink class="nav-item" href="next-actions" data-drop-status="NextAction" title="Lâcher une tâche ici → Prochaine action" @onclick="CloseSidebar">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 16 16 12 12 8"></polyline><line x1="8" y1="12" x2="16" y2="12"></line></svg>
                 <span>Prochaines Actions</span>
             </NavLink>
-            <NavLink class="nav-item" href="waiting" @onclick="CloseSidebar">
+            <NavLink class="nav-item" href="waiting" data-drop-status="Waiting" title="Lâcher une tâche ici → En attente" @onclick="CloseSidebar">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                 <span>En attente</span>
             </NavLink>
@@ -60,7 +60,7 @@
 
         <div class="nav-section">
             <h3>Réflexion</h3>
-            <NavLink class="nav-item" href="sometime" @onclick="CloseSidebar">
+            <NavLink class="nav-item" href="sometime" data-drop-status="Sometime" title="Lâcher une tâche ici → Un jour / Peut-être" @onclick="CloseSidebar">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
                 <span>Un jour / Peut-être</span>
             </NavLink>
@@ -74,7 +74,7 @@
 
         <div class="nav-section">
             <h3>Historique</h3>
-            <NavLink class="nav-item" href="archives" @onclick="CloseSidebar">
+            <NavLink class="nav-item" href="archives" data-drop-status="Done" title="Lâcher une tâche ici → Réalisée (archives)" @onclick="CloseSidebar">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 8 21 21 3 21 3 8"></polyline><rect x="1" y="3" width="22" height="5"></rect><line x1="10" y1="12" x2="14" y2="12"></line></svg>
                 <span>Archives</span>
             </NavLink>

@@ -3,6 +3,12 @@
    Tokens defined globally in app.css :root (--lumina-*)
    ═══════════════════════════════════════════════════════════════ */
 
+/* Drag & drop — carte vers la barre latérale (passe UX/UI n°4).
+   :global car la classe .drop-target est posée par quick-search.js. */
+.draggable-card { cursor: grab; }
+.draggable-card:active { cursor: grabbing; }
+.task-card[draggable="true"].completed { cursor: default; }
+
 .task-card {
     display: flex;
     align-items: center;
