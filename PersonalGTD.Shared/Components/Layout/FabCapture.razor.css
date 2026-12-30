@@ -147,6 +147,14 @@
     box-shadow: none;
 }
 
+/* Ligne d'aide des préfixes GTD (Nb / Na / Np) sous les sélecteurs */
+.fab-hint {
+    font-size: 0.65rem;
+    color: rgba(201, 196, 216, 0.55);
+    padding: 0.15rem 0.25rem 0.05rem;
+    line-height: 1.4;
+}
+
 .fab-overlay {
     position: fixed;
     top: 0;

@@ -36,10 +36,11 @@
                     }
                 </select>
             </div>
+            <div class="fab-hint">Nb = Prochaine action · Na = Agenda · Np = En attente · Échap = fermer</div>
         </div>
     }
 
-    <button class="fab-button @(isExpanded ? "expanded" : "")" @onclick="ToggleFab">
+    <button class="fab-button @(isExpanded ? "expanded" : "")" @onclick="ToggleFab" @onkeydown="HandleButtonKeyDown" title="Nouvelle tâche (raccourci : N)" aria-label="Nouvelle tâche">
         @if (isExpanded)
         {
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -57,6 +58,8 @@
 }
 
 @code {
+    // Raccourci global « N » : géré par wwwroot/js/quick-search.js qui clique
+    // sur ce bouton via .fab-button (non-expanded) puis dépose window.__gtdFabCapture.
     private bool isExpanded;
     private string newTaskTitle = string.Empty;
     private Guid newProjectId = Guid.Empty;
@@ -95,14 +98,48 @@
         }
     }
 
+    // Échap dispatché par quick-search.js (KeyboardEvent natif) ferme le panneau.
+    private void HandleButtonKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            isExpanded = false;
+        }
+    }
+
     private async Task SubmitTask()
     {
         if (string.IsNullOrWhiteSpace(newTaskTitle)) return;
 
+        // Préfixes GTD : « Nb: » → Prochaine action, « Na: » → Agenda (due demain),
+        // « Np: » → En attente. Le préfixe est retiré du titre.
+        // (Pas de statut « Agenda » dans le modèle : une échéance dans GtdStatus.NextAction.)
+        var title = newTaskTitle.Trim();
+        var status = GtdStatus.Inbox;
+        DateTime? dueDate = null;
+        if (title.StartsWith("Nb ", StringComparison.OrdinalIgnoreCase))
+        {
+            status = GtdStatus.NextAction;
+            title = title.Substring(3);
+        }
+        else if (title.StartsWith("Np ", StringComparison.OrdinalIgnoreCase))
+        {
+            status = GtdStatus.Waiting;
+            title = title.Substring(3);
+        }
+        else if (title.StartsWith("Na ", StringComparison.OrdinalIgnoreCase))
+        {
+            status = GtdStatus.NextAction;
+            dueDate = DateTime.Today.AddDays(1);
+            title = title.Substring(3);
+        }
+        if (string.IsNullOrWhiteSpace(title)) return;
+
         var task = new GtdItem
         {
-            Title = newTaskTitle,
-            Status = GtdStatus.Inbox,
+            Title = title,
+            Status = status,
+            DueDate = dueDate,
             ProjectId = newProjectId == Guid.Empty ? null : newProjectId,
             ContextId = newContextId == Guid.Empty ? null : newContextId
         };
@@ -112,5 +149,6 @@
         newTaskTitle = string.Empty;
         newProjectId = Guid.Empty;
         newContextId = Guid.Empty;
+        StateHasChanged();
     }
 }
