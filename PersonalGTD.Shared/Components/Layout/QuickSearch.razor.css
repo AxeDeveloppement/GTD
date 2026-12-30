@@ -135,6 +135,11 @@
     background: rgba(123, 97, 255, 0.15);
 }
 
+.qsk-chip-cmd {
+    color: #9fe8c9;
+    background: rgba(64, 200, 150, 0.15);
+}
+
 .qsk-group-label {
     font-size: 0.7rem;
     text-transform: uppercase;

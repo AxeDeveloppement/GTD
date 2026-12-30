@@ -1,9 +1,11 @@
 @using PersonalGTD.Shared.Models
 @using PersonalGTD.Shared.Services
+@using Microsoft.JSInterop
 @inject ITaskService TaskService
 @inject IProjectService ProjectService
 @inject IContextService ContextService
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 @implements IAsyncDisposable
 
 <div class="qsk-overlay" @onclick="Close">
@@ -13,10 +15,11 @@
             <input @ref="searchInput"
                    class="qsk-input"
                    type="text"
-                   placeholder="Rechercher une tâche… (Échap pour fermer)"
+                   placeholder="Rechercher ou exécuter une commande… (Échap pour fermer)"
                    @bind="query"
                    @bind:event="oninput"
-                   aria-label="Rechercher une tâche par titre" />
+                   @onkeydown="HandleKeyDown"
+                   aria-label="Palette de commandes : rechercher une tâche ou une commande" />
             <kbd class="qsk-kbd">Échap</kbd>
         </div>
 
@@ -28,13 +31,30 @@
             else if (!hasQuery)
             {
                 <div class="qsk-hint">
-                    Tapez pour filtrer toutes vos tâches (titre, projet, contexte).<br />
+                    Tapez pour filtrer vos tâches…<br />
                     <span class="qsk-hint-sub">Astuce : Ctrl+K ouvre cette recherche depuis n'importe quel écran.</span>
                 </div>
+                @if (commands.Any())
+                {
+                    <div class="qsk-group-label">Commandes</div>
+                    @foreach (var cmd in commands)
+                    {
+                        <button class="qsk-result" @onclick="() => RunCommand(cmd)">
+                            <span class="qsk-result-title">@cmd.Label</span>
+                            <span class="qsk-result-meta">
+                                <span class="qsk-chip qsk-chip-cmd">Commande</span>
+                                @if (!string.IsNullOrEmpty(cmd.Keywords))
+                                {
+                                    <span class="qsk-chip">@cmd.Keywords</span>
+                                }
+                            </span>
+                        </button>
+                    }
+                }
             }
-            else if (!results.Any() && !projectResults.Any() && !contextResults.Any())
+            else if (!results.Any() && !projectResults.Any() && !contextResults.Any() && !matchedCommands.Any())
             {
-                <div class="qsk-hint">Aucune tâche ne correspond à « <strong>@query</strong> ».</div>
+                <div class="qsk-hint">Aucun résultat pour « <strong>@query</strong> ».</div>
             }
             else
             {
@@ -99,6 +119,21 @@
                     }
                 }
             }
+
+            @* Commandes filtrées (palette de commandes) — affichées aussi pendant la recherche *@
+            @if (hasQuery && matchedCommands.Any())
+            {
+                <div class="qsk-group-label">Commandes</div>
+                @foreach (var cmd in matchedCommands)
+                {
+                    <button class="qsk-result" @onclick="() => RunCommand(cmd)">
+                        <span class="qsk-result-title">@cmd.Label</span>
+                        <span class="qsk-result-meta">
+                            <span class="qsk-chip qsk-chip-cmd">Commande</span>
+                        </span>
+                    </button>
+                }
+            }
         </div>
     </div>
 </div>
@@ -114,6 +149,65 @@
     private ElementReference searchInput;
 
     private bool hasQuery => !string.IsNullOrWhiteSpace(query);
+
+    /// <summary>Commande de palette (Ctrl+K) : action exécutable sans souris.</summary>
+    private record Command(string Label, string Keywords, string Route);
+
+    // Commandes affichées quand le champ est vide ; filtrées pendant la recherche.
+    private static readonly Command[] commands =
+    [
+        new("Nouvelle tâche (capture rapide)", "n nouvelle créer ajouter inbox capture", ""),
+        new("📥 Inbox — boîte de réception", "inbox reception trier", "/"),
+        new("⚡ Prochaines Actions", "prochaine actions suite faire maintenant na", "next-actions"),
+        new("📅 Agenda", "agenda calendrier aujourd'hui", "agenda"),
+        new("⏳ En attente (délégué)", "attente delegue enattente waiting", "waiting"),
+        new("💭 Un jour / Peut-être", "un jour peut-etre someday moment", "sometime"),
+        new("📦 Projets", "projets projets liste", "projects"),
+        new("🏷️ Contextes", "contextes contextes", "contexts"),
+        new("✅ Archives — tâches réalisées", "archives realisees faites terminees", "archives"),
+        new("🔄 Revue hebdomadaire", "revue hebdomadaire weekly review", "weekly-review"),
+    ];
+
+    private IEnumerable<Command> matchedCommands =>
+        !hasQuery ? Enumerable.Empty<Command>()
+        : commands.Where(c => c.Label.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase)
+                           || c.Keywords.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase))
+                  .Take(5);
+
+    private void RunCommand(Command cmd)
+    {
+        OnClose();
+        if (cmd.Route.Length == 0)
+        {
+            // Capture rapide : clique le bouton FAB après la fermeture de la palette.
+            // Le timer laisse Blazor désactiver le panneau QuickSearch avant, sinon
+            // la touche « N » (qui exige aucun panneau ouvert) serait ignorée — on
+            // passe donc par un clic direct sur le bouton FAB.
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(120);
+                try
+                {
+                    await JS.InvokeVoidAsync("__gtdClickFab");
+                }
+                catch { /* WebView JS indisponible sur mobile */ }
+            });
+        }
+        else
+        {
+            Navigation.NavigateTo(cmd.Route);
+        }
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key is not ("Enter" or "ArrowDown")) return;
+        // Entrée ou flèche bas : exécute la première commande correspondante.
+        // (Le form submit natif est évité par type="button" implicite du composant.)
+        var first = hasQuery ? matchedCommands.FirstOrDefault() : commands.FirstOrDefault();
+        if (first == null) return;
+        RunCommand(first);
+    }
 
     private IEnumerable<GtdProject> matchedProjects => projects?
         .Where(p => p.Name.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase)

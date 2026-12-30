@@ -22,6 +22,11 @@
 
 ## ✅ Ce qui a été fait (cette session)
 
+- **⌨️ Passe UX/UI n°5 — palette de commandes (Ctrl+K étendu aux actions)** — implémenté, build 0 erreur, vérifié navigateur (session demo, 0 erreur console) :
+  1. **Commandes éxecutables dans Ctrl+K** : [`QuickSearch.razor`](PersonalGTD.Shared/Components/Layout/QuickSearch.razor) — 10 commandes (Nouvelle tâche, Inbox, Prochaines Actions, Agenda, En attente, Un jour, Projets, Contextes, Archives, Revue hebdomadaire) listées sous « Commandes » quand le champ est vide, filtrées par label + mots-clés pendant la recherche (chip verte « Commande »), exécutables au clic **ou** par Entrée/↓ sur la première correspondance.
+  2. **Commande « Nouvelle tâche »** : ferme la palette puis clique le FAB via `window.__gtdClickFab` ([`quick-search.js`](PersonalGTD.Shared/wwwroot/js/quick-search.js:52)) — contourne la garde du raccourci « N » (qui exige aucun panneau ouvert). Vérifié : panneau de capture ouvert, focus sur le champ.
+  3. **Placeholder/aria mis à jour** : « Rechercher ou exécuter une commande… » ; état vide « Aucun résultat » (au lieu de « Aucune tâche ») quand ni tâches ni commandes ne correspondent. Vérifié : « agenda »+Entrée → /agenda ; « revue » → clic → /weekly-review ; Échap ferme proprement.
+
 - **🖱️ Passe UX/UI n°4 — drag & drop carte → sidebar (tri GTD par le geste)** — implémenté, build 0 erreur, vérifié navigateur (DragEvents synthétiques Playwright, 0 erreur console) :
   1. **Cartes déplaçables** : [`TaskItemCard.razor`](PersonalGTD.Shared/Components/TaskItemCard.razor) — attribut HTML5 `draggable` + paramètre `IsDraggable` (défaut true) ; `@ondragstart` dépose une `DotNetObjectReference` + le statut courant côté JS (`__gtdSetDragCard`), tooltip « Glissez vers la barre latérale pour changer le statut », curseurs grab/grabbing ([`TaskItemCard.razor.css`](PersonalGTD.Shared/Components/TaskItemCard.razor.css:5)).
   2. **5 cibles de drop dans la sidebar** : [`Sidebar.razor`](PersonalGTD.Shared/Components/Layout/Sidebar.razor) — Inbox, Prochaines Actions, En attente, Un jour portent `data-drop-status` ; Archives = « Lâcher une tâche ici → Réalisée ».

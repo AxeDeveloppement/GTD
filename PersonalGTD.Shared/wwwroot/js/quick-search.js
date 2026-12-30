@@ -48,6 +48,14 @@
         window.__gtdMainLayout = dotNetRef;
     };
 
+    // Passe UX/UI n°5 — palette de commandes : la commande « Nouvelle tâche »
+    // clique le bouton FAB une fois la palette fermée (clic direct, sans passer
+    // par le raccourci « N » qui exige qu'aucun panneau ne soit ouvert).
+    window.__gtdClickFab = function () {
+        var fab = document.querySelector('.fab-button:not(.expanded)');
+        if (fab) fab.click();
+    };
+
     // Raccourci « N » — ouvre le panneau de capture rapide du FAB (si aucun
     // autre panneau n'est ouvert). FabCapture écoute ensuite sa propre touche.
     document.addEventListener('keydown', function (e) {
