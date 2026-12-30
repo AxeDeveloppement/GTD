@@ -42,6 +42,12 @@
 - **csproj v5** : chemins en barres obliques dans `InjectScopedCssMauiAsset` (normalisation Windows).
 - À faire : commit + push → run #43 → lire les annotations via l'API publique.
 
+#### 📬 Runs #43/#44 — annotations libles SANS login ( breakthrough )
+- Les annotations `::warning::`/`::error::` sont lisibles **publiquement** (page job, section « Annotations », ou `Get check run for a ref` API). Logs & artifacts restent 403.
+- **Preuve run #44** (`d39b693`) : le bundle est sur disque AVANT publish (STAGE size=87863 sha=D91DB55E…) ET APRÈS publish (POST-PUBLISH même sha) — mais **ZERO entrée `.css`** dans la garde et le log publish ne contient AUCUNE ligne GTD-CSS (46 lignes, 0 match) → la cible `InjectScopedCssMauiAsset` (BeforeTargets `_MauiLooseItems;GetMauiItems`) **n'est jamais appelée pendant `dotnet publish` sur le runner Windows**. Les items MauiAsset capturés sont ceux de l'évaluation initiale du projet (avant copie du bundle) — le glob `wwwroot\**` ne re-scanne pas.
+- Conclusion : les BeforeTargets sont le mauvais hook. Piste : forcer la ré-évaluation des items (ex. property `GtdForceItemRefresh` ou cible dédiée après `_MauiLooseItems`), OU embarquer le bundle via un mécanisme certain (Content/AndroidAsset dans Resources), OU l'astuce simple : `dotnet build` le projet Android APRÈS staging (build complet avant publish → items frais).
+- Garde affinée : un seul APK (signé) annoté + comptage `assets/wwwroot/` pour limiter le bruit d'annotations.
+
 - [x] **Étape CI ajoutée** dans [`.github/workflows/build-android.yml`](.github/workflows/build-android.yml) : « Build RCL and stage scoped CSS bundle » (pwsh) — build `PersonalGTD.Shared -c Release` + copie du bundle vers `PersonalGTD.Android/wwwroot/css/bundle-scoped-generated.css` AVANT « Publish APK (signed) » ; message de la garde mis à jour.
 - [x] **csproj Android nettoyé** : cibles mortes retirées (`CopyScopedCssBundleForPublish`, `GtdDumpMauiAsset`), `CopyScopedCssBundle` (`AfterTargets="Build"`) conservée pour le dev local avec warning si bundle introuvable ; commentaire mis à jour avec la limite connue (globs évalués à l'évaluation du projet).
 - [x] **Vérification locale depuis état propre** (obj/bin supprimés, fichier copie supprimé, build RCL, copie manuelle, publish) : `assets/wwwroot/css/bundle-scoped-generated.css` (84538 octets) PRÉSENT dans `publish_output/com.axeldeveloppement.gtd-Signed.apk` ✅.

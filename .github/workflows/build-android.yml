@@ -57,6 +57,26 @@ jobs:
           # ANNOTATION (seul canal lisible sans login GitHub — logs & artifacts
           # renvoient 403 anon) : empreinte du bundle stagé sur disque.
           Write-Host "::warning::STAGE: src=$src dst=$dst size=$((Get-Item $dst).Length) sha=$((Get-FileHash $dst -Algorithm SHA256).Hash.Substring(0,16))"
+          # FIX DEFINITIF (runs #39..#44) : les items MauiAsset du projet Android
+          # sont capturees a l'EVALUATION du projet. Sur CI vierge, le bundle
+          # n'existe pas encore -> jamais dans l'APK, méme si la cible runtime
+          # InjectScopedCssMauiAsset injecte l'item (prouvé run #44 : cible
+          # jamais appelée pendant publish, 0 ligne GTD-CSS dans le log).
+          # Solution : un "build" COMPLET du projet Android APRÈS staging, avec
+          # le meme TFM qu'en publish — la rescanne des globs wwwroot\** se
+          # fait alors avec le bundle PRESENT sur disque, et la sortie du
+          # build (items frais + _Marker) est réutilisée par dotnet publish.
+          $log = "android-prebuild.log"
+          dotnet build PersonalGTD.Android/PersonalGTD.Android.csproj -c Release -f net10.0-android *>> $log
+          # ANNOTATION : le message GTD-CSS prouve que la cible a tourné AVEC
+          # le bundle present (canal anon : annotations).
+          $gtdLines = Select-String -Path $log -Pattern "GTD-CSS" | Select-Object -First 3
+          if ($gtdLines) {
+            $gtdLines | ForEach-Object { Write-Host "::warning::PREBUILD-LOG: $($_.Line.Trim())" }
+          } else {
+            Write-Host "::error::PREBUILD-LOG: aucune ligne GTD-CSS dans le log du pre-build"
+          }
+          exit $LASTEXITCODE
 
       - name: Assert staged bundle exists on disk before publish
         shell: pwsh
@@ -129,13 +149,20 @@ jobs:
           for f in PersonalGTD.Android/wwwroot/css/*; do
             echo "::warning::DISK css: $(basename "$f") $(stat -c%s "$f") bytes"
           done
-          echo "--- Diagnostic : entrees .css dans les APK publies ---"
-          for a in ./publish/*.apk; do
+          echo "--- Diagnostic : entrees .css dans l'APK signe publie ---"
+          # Un seul APK examine (le signe) : evite le doublon d'annotations.
+          a=$(ls ./publish/*Signed*.apk ./publish/*.apk 2>/dev/null | head -1)
+          if [ -n "$a" ]; then
             echo "::warning::APK: $a"
-            unzip -l "$a" | grep -i "\.css" | while read -r line; do
+            unzip -l "$a" | grep -iE "\.css|wwwroot/css" | while read -r line; do
               echo "::warning::APK-ENTRY: $line"
             done
-          done
+            echo "--- Diagnostic : assets wwwroot de l'APK (comptage) ---"
+            N=$(unzip -l "$a" | grep -c "assets/wwwroot/")
+            echo "::warning::APK-WWWROOT-COUNT: $N"
+          else
+            echo "::error::AUCUN APK trouve dans ./publish"
+          fi
           if ! unzip -l ./publish/*.apk | grep -q "bundle-scoped-generated"; then
             echo "::error::bundle-scoped-generated.css ABSENT de l'APK — les styles .razor.css seraient manquants (affichage brut)."
             exit 1
