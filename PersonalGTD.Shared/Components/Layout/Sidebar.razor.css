@@ -84,14 +84,33 @@
 
 ::deep .nav-item:hover {
     color: #c9bfff !important;
-    background: rgba(255, 255, 255, 0.04);
+    background: rgba(255, 255, 255, 0.06);
+    transform: translateX(2px);
     text-decoration: none !important;
 }
 
 ::deep .nav-item.active {
-    background-color: rgba(145, 126, 255, 0.2);
-    border-color: rgba(145, 126, 255, 0.25);
-    color: #c9bfff !important;
+    background: linear-gradient(90deg, rgba(145, 126, 255, 0.24), rgba(145, 126, 255, 0.08));
+    border-color: rgba(145, 126, 255, 0.30);
+    color: #d6cdff !important;
+    box-shadow: 0 4px 16px rgba(123, 97, 255, 0.18);
+}
+
+/* Barre d'accent à gauche de l'item actif (signature Lumina) */
+::deep .nav-item.active {
+    position: relative;
+}
+
+::deep .nav-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 22%;
+    bottom: 22%;
+    width: 3px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #7b61ff, #a020f0);
+    box-shadow: 0 0 8px rgba(123, 97, 255, 0.6);
 }
 
 /* Cible de drop pendant un glisser de carte (quick-search.js posée en JS,

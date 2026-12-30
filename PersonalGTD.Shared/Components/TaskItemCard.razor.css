@@ -11,23 +11,42 @@
 
 .task-card {
     display: flex;
-    align-items: center;
+    position: relative;
+    /* Alignement vertical : tout en haut, les actions restent en haut à
+       droite (l'align-items:center centrait les actions au milieu quand
+       les badges wrapaient — « alignement horizontal pas bon ») */
+    align-items: flex-start;
     padding: 1.25rem;
     background: var(--lumina-card);
     backdrop-filter: var(--lumina-glass-blur);
     -webkit-backdrop-filter: var(--lumina-glass-blur);
     border-radius: var(--lumina-radius);
-    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
+    /* Relief en 3 couches : liseré haut lumineux (glass) + ombre douce +
+       halo violet discret — profondeur type « Lumina » (note design 9/10) */
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35),
+                0 2px 8px rgba(0, 0, 0, 0.25);
     border: 1px solid var(--lumina-border-soft);
     border-top-color: var(--lumina-border);
     border-left-color: var(--lumina-border);
-    transition: all 0.25s ease;
+    transition: box-shadow 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
     width: 100%;
     gap: 1rem;
+    overflow: hidden;
+}
+
+/* Liseré supérieur lumineux (bord « glass » subtil, signature Lumina) */
+.task-card::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(201, 191, 255, 0.35), transparent);
+    pointer-events: none;
 }
 
 .task-card:hover {
-    box-shadow: 0 8px 32px rgba(123, 97, 255, 0.15);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.40),
+                0 0 24px rgba(123, 97, 255, 0.18);
     border-color: rgba(123, 97, 255, 0.35);
     transform: translateY(-2px);
 }
@@ -62,7 +81,8 @@
 
 .task-title {
     font-size: 1.05rem;
-    font-weight: 500;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     color: var(--lumina-on-surface);
     font-family: var(--lumina-font-heading);
     display: -webkit-box;
@@ -158,6 +178,122 @@
     background-color: var(--lumina-card-solid);
 }
 
+/* ============================================================
+   ÉTATS DES BADGES (ex-styles inline Razor) — palettes THÈME FONCÉ.
+   Les valeurs sont identiques aux anciens styles inline ; le thème
+   clair redéfinit ces classes dans theme-light.css (encres foncées).
+   ============================================================ */
+
+/* Badge accentué (projet / contexte renseignés) : couleur dynamique via
+   la variable --badge-accent posée en inline par le composant. */
+.badge-select.badge-accented {
+    color: var(--badge-accent);
+    background-color: color-mix(in srgb, var(--badge-accent) 13%, transparent);
+    border: 1px solid color-mix(in srgb, var(--badge-accent) 33%, transparent);
+    font-weight: 600;
+}
+
+/* Badge non renseigné : état fantôme discret (pointillés).
+   ⚠️ Fond opaque sombre (--lumina-card-solid) : un fond translucide
+  -blanc laisse le champ date natif retomber sur le blanc du navigateur. */
+.badge-select.badge-empty {
+    color: rgba(201, 196, 216, 0.6);
+    background-color: color-mix(in srgb, var(--lumina-card-solid) 55%, transparent);
+    border: 1px dashed rgba(255, 255, 255, 0.15);
+}
+
+/* Horizon de planification (page « Un jour ») */
+.badge-select.horizon-this_week {
+    color: #ffb4ab;
+    background-color: rgba(147, 0, 10, 0.2);
+    border: 1px solid rgba(255, 180, 171, 0.4);
+    font-weight: 600;
+}
+
+.badge-select.horizon-this_month {
+    color: #f3daff;
+    background-color: rgba(148, 0, 228, 0.2);
+    border: 1px solid rgba(227, 181, 255, 0.4);
+    font-weight: 600;
+}
+
+.badge-select.horizon-this_year {
+    color: #b8f0c8;
+    background-color: rgba(0, 120, 60, 0.2);
+    border: 1px solid rgba(140, 220, 170, 0.4);
+    font-weight: 600;
+}
+
+.badge-select.horizon-someday {
+    color: #c9bfff;
+    background-color: rgba(123, 97, 255, 0.18);
+    border: 1px solid rgba(145, 126, 255, 0.45);
+    font-weight: 600;
+}
+
+/* Énergie (⚡ 1 = facile … 5 = intense) */
+.badge-select.energy-1 {
+    color: #8fc9ff;
+    background-color: rgba(30, 90, 160, 0.25);
+    border: 1px solid rgba(143, 201, 255, 0.45);
+    font-weight: 600;
+}
+
+.badge-select.energy-2 {
+    color: #b8f0c8;
+    background-color: rgba(0, 120, 60, 0.22);
+    border: 1px solid rgba(140, 220, 170, 0.4);
+    font-weight: 600;
+}
+
+.badge-select.energy-3 {
+    color: #ffe08a;
+    background-color: rgba(160, 120, 0, 0.2);
+    border: 1px solid rgba(255, 224, 138, 0.4);
+    font-weight: 600;
+}
+
+.badge-select.energy-4 {
+    color: #ffc48a;
+    background-color: rgba(180, 90, 0, 0.22);
+    border: 1px solid rgba(255, 196, 138, 0.45);
+    font-weight: 600;
+}
+
+.badge-select.energy-5 {
+    color: #ffb4ab;
+    background-color: rgba(147, 0, 10, 0.25);
+    border: 1px solid rgba(255, 180, 171, 0.5);
+    font-weight: 600;
+}
+
+/* Durée estimée renseignée */
+.badge-select.time-set {
+    color: #c9bfff;
+    background-color: rgba(123, 97, 255, 0.18);
+    border: 1px solid rgba(145, 126, 255, 0.45);
+    font-weight: 600;
+}
+
+/* Échéance : en retard / aujourd'hui / à venir */
+.badge-select.due-overdue {
+    color: #ffb4ab;
+    background-color: rgba(147, 0, 10, 0.25);
+    border: 1px solid rgba(255, 180, 171, 0.5);
+}
+
+.badge-select.due-today {
+    color: #f3daff;
+    background-color: rgba(148, 0, 228, 0.25);
+    border: 1px solid rgba(227, 181, 255, 0.5);
+}
+
+.badge-select.due-future {
+    color: #c9bfff;
+    background-color: rgba(123, 97, 255, 0.18);
+    border: 1px solid rgba(145, 126, 255, 0.45);
+}
+
 /* Badge énergie (⚡ 1-5) : pas de flèche dropdown supplémentaire, compact */
 .energy-badge {
     padding-right: 0.5rem;
@@ -172,6 +308,9 @@ input[type="number"].time-badge {
     max-width: 4.5rem;
     font-family: inherit;
     color-scheme: dark;
+    /* Rendu identique aux selects (sinon chrome natif + spinner décalent la ligne) */
+    -webkit-appearance: none;
+    appearance: none;
 }
 
 input[type="number"].time-badge::-webkit-outer-spin-button,
@@ -191,6 +330,11 @@ input[type="date"].badge-select {
     font-family: inherit;
     position: relative;
     color-scheme: dark;
+    /* Rendu UNIFIÉ avec les autres badges : sans « appearance:none »,
+       le champ date natif est plus haut (27px vs 25px) et peut retomber
+       sur le fond blanc du navigateur (screenshot utilisateur). */
+    -webkit-appearance: none;
+    appearance: none;
 }
 
 input[type="date"].empty-date::-webkit-datetime-edit {
@@ -227,7 +371,9 @@ input[type="date"].badge-select::-webkit-calendar-picker-indicator {
     padding: 0.4rem 0.5rem;
     font-size: 0.8rem;
     color: var(--lumina-on-surface-variant);
-    background: rgba(30, 27, 75, 0.6);
+    /* Uniformisation thème foncé : même teinte pleine que les autres champs
+       (--lumina-card-solid) au lieu du 0.6 translucide qui détonnait */
+    background: var(--lumina-card-solid);
     outline: none;
     cursor: pointer;
     font-family: var(--lumina-font-body);
@@ -271,7 +417,9 @@ input[type="date"].badge-select::-webkit-calendar-picker-indicator {
 .delete-button {
     background: none;
     border: none;
-    color: rgba(201, 196, 216, 0.35);
+    /* Lisibilité : ton « muted » plein (l'opacité 0.35 précédente rendait
+       la corbeille quasi invisible sur les deux thèmes) */
+    color: var(--lumina-on-surface-muted);
     cursor: pointer;
     min-width: 44px;
     min-height: 44px;
@@ -285,6 +433,12 @@ input[type="date"].badge-select::-webkit-calendar-picker-indicator {
 .delete-button:hover {
     color: var(--lumina-error);
     background-color: rgba(147, 0, 10, 0.3);
+}
+
+/* Thème clair : hover corbeille en rouge lisible (le fond rgba(147,0,10,.3)
+   foncé passait mal sur carte blanche) */
+html[data-theme="light"] .delete-button:hover {
+    background-color: rgba(179, 38, 30, 0.10);
 }
 
 /* ─── Modal ─── */

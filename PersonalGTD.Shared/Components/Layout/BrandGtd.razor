@@ -1,0 +1,14 @@
+@* Marque animée « GTD. » — intégrée en tête de la sidebar.
+   Séquence en BOUCLE infinie (12 s par cycle, 100 % CSS) :
+   1) G / T / D tombent du ciel l'une après l'autre (chute + rebond), le point suit ;
+   2) puis chaque lettre rebondit à son tour et son mot se construit
+      JUSTE À CÔTÉ D'ELLE (largeur animée, effet machine à écrire) :
+      G → « et », T → « hings », D → « one » → lecture « Get Things Done » ;
+   3) les mots se retirent, la séquence se relance (pause incluse).
+
+   La classe `is-static` (et prefers-reduced-motion) fige l'affichage
+   sur l'état final « GTD. » sans animation. *@
+
+<h2 class="sidebar-brand" data-brand="gtd" aria-label="GTD. — Get Things Done">
+    <span class="brand-letter" data-letter="G">G</span><span class="brand-word word-get">et</span><span class="brand-letter" data-letter="T">T</span><span class="brand-word word-things">hings</span><span class="brand-letter" data-letter="D">D</span><span class="brand-word word-done">one</span><span class="brand-letter brand-dot">.</span>
+</h2>

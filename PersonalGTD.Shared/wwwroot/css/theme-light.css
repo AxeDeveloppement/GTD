@@ -145,8 +145,26 @@ html[data-theme="light"] .nav-item:hover {
 }
 
 html[data-theme="light"] .nav-item.active {
-    color: #5b3fd4 !important;
-    background: rgba(123, 97, 255, 0.14);
+    color: #4326b8 !important;
+    background: linear-gradient(90deg, rgba(79, 49, 199, 0.16), rgba(79, 49, 199, 0.05));
+    border-color: rgba(79, 49, 199, 0.30);
+    box-shadow: 0 4px 14px rgba(79, 49, 199, 0.14);
+}
+
+/* Barre d'accent gauche (miroir du thème foncé — signature Lumina) */
+html[data-theme="light"] .nav-item.active {
+    position: relative;
+}
+
+html[data-theme="light"] .nav-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 22%;
+    bottom: 22%;
+    width: 3px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #4f31c7, #8a2fd0);
 }
 
 html[data-theme="light"] .nav-item.drop-target {
@@ -479,4 +497,376 @@ html[data-theme="light"] .demo-banner {
 
 html[data-theme="light"] .demo-banner a {
     color: #6b4700;
+}
+
+/* ============================================================
+   CHAMPS / LISTES DÉROULANTES / CORBEILLE — retours utilisateur :
+   lisibilité en clair (champs & zones de texte), corbeille presque
+   invisible, popup « Inbox » gris foncé moche.
+   NB : !important car les styles inline des <option> de TaskItemCard
+   (color:#e1e3e4; background:#1E1B4B) beatent toute règle CSS normale.
+   ============================================================ */
+
+/* --- Champs de saisie : lisibilité en clair --- */
+html[data-theme="light"] .task-input,
+html[data-theme="light"] .modal-input,
+html[data-theme="light"] .modal-textarea {
+    background: #ffffff;
+    border-color: rgba(30, 27, 75, 0.18);
+    color: #23213a;
+}
+
+html[data-theme="light"] .task-input::placeholder,
+html[data-theme="light"] .modal-input::placeholder,
+html[data-theme="light"] .modal-textarea::placeholder {
+    color: rgba(85, 81, 110, 0.55);
+}
+
+/* --- Sélecteurs racine (contexte / projet) : fond + popup natifs clairs --- */
+html[data-theme="light"] .project-select,
+html[data-theme="light"] .context-select {
+    color-scheme: light;
+    color: #23213a;
+    /* Flèche custom en encre foncée (la SVG codée en dur est claire #c9c4d8) */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2355516e'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+}
+
+html[data-theme="light"] .project-select option,
+html[data-theme="light"] .context-select option {
+    color: #23213a;
+    background-color: #ffffff;
+}
+
+/* --- Statut « Inbox » (liste déroulante carte) : le fond rgba(30,27,75,.6)
+       + color-scheme:dark donnaient un popup gris foncé moche --- */
+html[data-theme="light"] .status-select {
+    background: #ffffff;
+    border-color: rgba(30, 27, 75, 0.18);
+    color: #55516e;
+    color-scheme: light;
+}
+
+html[data-theme="light"] .status-select option {
+    color: #23213a;
+    background-color: #ffffff;
+}
+
+/* --- Badges sélecteurs (projet / contexte / horizon / énergie / date) :
+       popups natives claires + texte lisible --- */
+html[data-theme="light"] .badge-select {
+    /* !important : la valeur en dur « color-scheme: dark » des règles
+       scopées hashées (time-badge/date-badge) sinon prioritaire */
+    color-scheme: light !important;
+}
+
+html[data-theme="light"] .badge-select option,
+html[data-theme="light"] select.badge-select option {
+    color: #23213a !important;
+    background-color: #ffffff !important;
+}
+
+/* ============================================================
+   BADGES DES CARTES TÂCHE — variantes THÈME CLAIR.
+   Les états (énergie, horizon, durée, échéance, projet/contexte) sont
+   portés par des classes (voir TaskItemCard.razor.css pour le thème
+   foncé). Ici : encres foncées lisibles sur fond blanc.
+   ============================================================ */
+
+/* Projet / contexte renseignés : l'accent dynamique arrive via --badge-accent.
+   color-mix assombrit l'accent vers l'encre #1a1830 → contraste AA sur blanc ;
+   fond teinté à 16% + bordure 55% pour un badge « vivant » (demande contraste). */
+html[data-theme="light"] .badge-select.badge-accented {
+    color: color-mix(in srgb, var(--badge-accent) 60%, #1a1830);
+    background-color: color-mix(in srgb, var(--badge-accent) 16%, #ffffff);
+    border: 1px solid color-mix(in srgb, var(--badge-accent) 55%, #ffffff);
+}
+
+/* Badges non renseignés (ex-hack [style*="dashed"], remplacé par la classe) */
+html[data-theme="light"] .badge-select.badge-empty {
+    color: #45415f;
+    background-color: #ffffff;
+    border: 1px dashed rgba(30, 27, 75, 0.30);
+}
+
+/* ── Remontée de contraste / dynamisme (note design : fonds à 7-10%
+   trop délavés → badges « pastel noyé »). Fonds teintés à ~14-18%,
+   bordures à ~45-55%, encres inchangées (déjà AA). ── */
+
+/* Horizon (page « Un jour ») */
+html[data-theme="light"] .badge-select.horizon-this_week {
+    color: #8f1f16;
+    background-color: rgba(147, 0, 10, 0.14);
+    border-color: rgba(143, 31, 22, 0.50);
+}
+
+html[data-theme="light"] .badge-select.horizon-this_month {
+    color: #7a2ea8;
+    background-color: rgba(148, 0, 228, 0.13);
+    border-color: rgba(122, 46, 168, 0.50);
+}
+
+html[data-theme="light"] .badge-select.horizon-this_year {
+    color: #1c6b3c;
+    background-color: rgba(0, 120, 60, 0.13);
+    border-color: rgba(28, 107, 60, 0.50);
+}
+
+html[data-theme="light"] .badge-select.horizon-someday {
+    color: #4f31c7;
+    background-color: rgba(79, 49, 199, 0.15);
+    border-color: rgba(79, 49, 199, 0.50);
+}
+
+/* Énergie (⚡ 1-5) : le jaune/vert pastel du thème foncé était illisible ici */
+html[data-theme="light"] .badge-select.energy-1 {
+    color: #0f4f8f;
+    background-color: rgba(30, 90, 160, 0.15);
+    border-color: rgba(15, 79, 143, 0.50);
+}
+
+html[data-theme="light"] .badge-select.energy-2 {
+    color: #1c6b3c;
+    background-color: rgba(0, 120, 60, 0.14);
+    border-color: rgba(28, 107, 60, 0.50);
+}
+
+html[data-theme="light"] .badge-select.energy-3 {
+    color: #7a5b00;
+    background-color: rgba(160, 120, 0, 0.16);
+    border-color: rgba(122, 91, 0, 0.50);
+}
+
+html[data-theme="light"] .badge-select.energy-4 {
+    color: #8f4e00;
+    background-color: rgba(180, 90, 0, 0.15);
+    border-color: rgba(143, 78, 0, 0.50);
+}
+
+html[data-theme="light"] .badge-select.energy-5 {
+    color: #b3261e;
+    background-color: rgba(179, 38, 30, 0.14);
+    border-color: rgba(179, 38, 30, 0.50);
+}
+
+/* Durée estimée renseignée */
+html[data-theme="light"] .badge-select.time-set {
+    color: #4f31c7;
+    background-color: rgba(79, 49, 199, 0.15);
+    border-color: rgba(79, 49, 199, 0.50);
+}
+
+/* Échéance : retard / aujourd'hui / à venir */
+html[data-theme="light"] .badge-select.due-overdue {
+    color: #b3261e;
+    background-color: rgba(179, 38, 30, 0.14);
+    border-color: rgba(179, 38, 30, 0.55);
+}
+
+html[data-theme="light"] .badge-select.due-today {
+    color: #7a2ea8;
+    background-color: rgba(148, 0, 228, 0.14);
+    border-color: rgba(122, 46, 168, 0.55);
+}
+
+html[data-theme="light"] .badge-select.due-future {
+    color: #4f31c7;
+    background-color: rgba(79, 49, 199, 0.15);
+    border-color: rgba(79, 49, 199, 0.50);
+}
+
+/* ============================================================
+   AGENDA — thème clair : liens « N dernières/prochaines semaines »,
+   filtre contexte « Tous », boutons mois (fonds translucides clairs
+   codés en dur dans app.css / Agenda.razor.css).
+   ============================================================ */
+html[data-theme="light"] .agenda-window-banner,
+html[data-theme="light"] .agenda-window-links {
+    background: rgba(91, 63, 212, 0.06) !important;
+    border-color: rgba(91, 63, 212, 0.25) !important;
+    color: #23213a !important;
+}
+
+html[data-theme="light"] .agenda-window-link {
+    color: #5b3fd4 !important;
+    background: rgba(91, 63, 212, 0.08) !important;
+    border-color: rgba(91, 63, 212, 0.35) !important;
+}
+
+html[data-theme="light"] .agenda-window-link:hover {
+    background: rgba(91, 63, 212, 0.16) !important;
+}
+
+html[data-theme="light"] .agenda-window-close {
+    color: rgba(85, 81, 110, 0.7) !important;
+}
+
+html[data-theme="light"] .agenda-window-close:hover {
+    color: #23213a !important;
+}
+
+html[data-theme="light"] .agenda-context-bar {
+    color: #55516e !important;
+}
+
+html[data-theme="light"] .agenda-context-select {
+    background: #ffffff !important;
+    color: #23213a !important;
+    border-color: rgba(91, 63, 212, 0.35) !important;
+    color-scheme: light;
+}
+
+html[data-theme="light"] .agenda-context-select option {
+    background: #ffffff !important;
+    color: #23213a !important;
+}
+
+html[data-theme="light"] .agenda-context-clear {
+    color: rgba(85, 81, 110, 0.7) !important;
+}
+
+html[data-theme="light"] .agenda-context-clear:hover {
+    color: #23213a !important;
+}
+
+html[data-theme="light"] .cal-btn {
+    background: rgba(30, 27, 75, 0.05);
+    border-color: rgba(30, 27, 75, 0.15);
+    color: #55516e;
+}
+
+/* --- Corbeille : visibilité renforcée en clair --- */
+html[data-theme="light"] .delete-button {
+    color: #55516e;
+}
+
+/* --- Champ date/heure natifs : icônes de picker lisibles --- */
+html[data-theme="light"] input[type="date"]::-webkit-calendar-picker-indicator,
+html[data-theme="light"] input[type="number"]::-webkit-inner-spin-button,
+html[data-theme="light"] input[type="number"]::-webkit-outer-spin-button {
+    filter: invert(0.35);
+}
+
+/* --- Autres champs scopés avec color-scheme:dark codé en dur ---
+   (InboxProcessor.razor.css ligne 139, FabCapture.razor.css ligne 98) :
+   leurs règles hashées beatent le selecteur universel d'app.css. */
+html[data-theme="light"] .fab-select,
+html[data-theme="light"] .wizard-input,
+html[data-theme="light"] .wizard-input select {
+    color-scheme: light;
+    background: #ffffff;
+    border-color: rgba(30, 27, 75, 0.18);
+    color: #23213a;
+}
+
+/* ============================================================
+   THÈME FONCÉ — uniformisation des fonds champs/listes.
+   Constat : le sélecteur statut utilisait rgba(30,27,75,0.6) pendant que
+   les autres champsutilisaient --lumina-card-solid (#1E1B4B plein) →
+   incohérence visible entre champs d'une même carte. On aligne tout sur
+   la même teinte pleine.
+   (La correction de fond est faite À LA SOURCE dans TaskItemCard.razor.css ;
+   ce bloc n'est là que en filet de sécurité si le bundle scoped traîne.)
+   ============================================================ */
+html:not([data-theme="light"]) .status-select {
+    background: var(--lumina-card-solid);
+}
+
+/* ============================================================
+   CHAMP DATE (cartes tâche) — filet de sécurité thème FONCÉ.
+   Le champ natif <input type="date"> peut retomber sur le fond blanc
+   du navigateur malgré color-scheme:dark selon les moteurs. On force
+   un fond sombre opaque (mixte --lumina-card-solid) et on unifie la
+   hauteur avec les autres badges (appearance:none déjà posé à la
+   source dans TaskItemCard.razor.css).
+   ============================================================ */
+html:not([data-theme="light"]) input[type="date"].badge-select {
+    background-color: color-mix(in srgb, var(--lumina-card-solid) 92%, #ffffff);
+    color: #e3e0f0;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 1.65rem;
+    line-height: 1.2;
+}
+
+/* États de date en foncé : fond teinté opaque (jamais blanc) */
+html:not([data-theme="light"]) input[type="date"].badge-select.due-future {
+    background-color: color-mix(in srgb, #1E1B4B 82%, #7b61ff);
+}
+
+html:not([data-theme="light"]) input[type="date"].badge-select.due-today {
+    background-color: color-mix(in srgb, #1E1B4B 78%, #9400e4);
+}
+
+html:not([data-theme="light"]) input[type="date"].badge-select.due-overdue {
+    background-color: color-mix(in srgb, #1E1B4B 78%, #93000a);
+}
+
+html:not([data-theme="light"]) input[type="date"].badge-select.badge-empty {
+    background-color: var(--lumina-card-solid);
+}
+
+/* ============================================================
+   THÈME CLAIR — CARTES : relief et dynamisme.
+   Note design : canvas #ecebf6 + cartes blanches → ombres colorées
+   visibles pour détacher les cartes (l'ombre noire 0.25 du foncé
+   était trop dure en clair, l'absence d'ombre leissait à plat).
+   ============================================================ */
+html[data-theme="light"] .task-card {
+    /* Relief renforcé (canvas #e6e3f4 plus soutenu → ombres plus nettes) */
+    box-shadow: 0 1px 2px rgba(30, 27, 75, 0.08),
+                0 4px 12px rgba(30, 27, 75, 0.08),
+                0 12px 32px rgba(79, 49, 199, 0.08);
+    border: 1px solid rgba(30, 27, 75, 0.14);
+}
+
+html[data-theme="light"] .task-card:hover {
+    box-shadow: 0 2px 6px rgba(79, 49, 199, 0.12),
+                0 10px 24px rgba(79, 49, 199, 0.14),
+                0 18px 40px rgba(138, 47, 208, 0.10);
+    border-color: rgba(79, 49, 199, 0.35);
+}
+
+/* Liseré supérieur lumineux — l'ombre noire de .task-card::before (règle
+   scopée foncée) serait un trait noir laid ici → annulé en clair. */
+html[data-theme="light"] .task-card::before {
+    background: linear-gradient(90deg, transparent, rgba(79, 49, 199, 0.18), transparent);
+}
+
+/* Titres : hiérarchie renforcée (miroir du polish foncé 600/-0.01em) */
+html[data-theme="light"] .task-title {
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: #14122a;
+}
+
+/* Sélecteur statut : fond blanc franc + bordure plus marquée (contraste) */
+html[data-theme="light"] .status-select {
+    border-color: rgba(30, 27, 75, 0.25);
+    font-weight: 500;
+}
+
+/* ============================================================
+   THÈME CLAIR — CONTRÔLES DE TRI (segmented pill).
+   Les couleurs de base (app.css) sont calibrées pour le foncé :
+   texte quasi blanc illisible sur canvas clair → overrides clairs.
+   ============================================================ */
+html[data-theme="light"] .sort-controls {
+    background: rgba(255, 255, 255, 0.7);
+    border: 1px solid rgba(79, 49, 199, 0.18);
+    box-shadow: 0 1px 3px rgba(30, 27, 75, 0.08);
+}
+
+html[data-theme="light"] .sort-btn {
+    color: rgba(30, 27, 75, 0.65);
+}
+
+html[data-theme="light"] .sort-btn:hover {
+    color: #2b2550;
+    background: rgba(79, 49, 199, 0.08);
+}
+
+html[data-theme="light"] .sort-btn.active {
+    background: rgba(79, 49, 199, 0.16);
+    color: #4326b8;
+    font-weight: 600;
 }

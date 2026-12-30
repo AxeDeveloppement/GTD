@@ -46,27 +46,35 @@
    Seuls les TOKENS changent ici ; les overrides de couleurs en dur des CSS scopés
    (Blazor scope hashes) vivent dans wwwroot/css/theme-light.css. */
 html[data-theme="light"] {
-    --lumina-canvas: #f3f3fa;
-    --lumina-canvas-deep: #e9e9f3;
+    /* Palette « dynamisme + contraste » : canvas plus soutenu pour
+       détacher les cartes blanches, encres plus contrastées, ombres
+       colorées visibles. Passée « note 9/10 » : canvas légèrement plus
+       saturé pour un vrai contraste carte/fond, encre principale quasi
+       noire (#14122a → AA AAA), décalque lavande profond. */
+    --lumina-canvas: #e6e3f4;
+    --lumina-canvas-deep: #d5d1ea;
     --lumina-surface: #ffffff;
-    --lumina-card: rgba(255, 255, 255, 0.82);
+    --lumina-card: rgba(255, 255, 255, 0.92);
     --lumina-card-solid: #ffffff;
-    --lumina-border: rgba(30, 27, 75, 0.14);
-    --lumina-border-soft: rgba(30, 27, 75, 0.08);
-    --lumina-primary: #5b3fd4;
+    --lumina-border: rgba(30, 27, 75, 0.18);
+    --lumina-border-soft: rgba(30, 27, 75, 0.10);
+    --lumina-primary: #4f31c7;
     --lumina-primary-container: #6d4fe0;
     --lumina-on-primary: #ffffff;
     --lumina-secondary: #8a2fd0;
     --lumina-secondary-container: #8a2fd0;
-    --lumina-tertiary: #5b3fd4;
+    --lumina-tertiary: #4f31c7;
     --lumina-error: #b3261e;
-    --lumina-on-surface: #23213a;
-    --lumina-on-surface-variant: #55516e;
-    --lumina-on-surface-muted: rgba(85, 81, 110, 0.75);
-    --lumina-text-gradient: linear-gradient(135deg, #5b3fd4 0%, #8a2fd0 100%);
-    --lumina-glow: 0 8px 32px rgba(123, 97, 255, 0.18);
+    --lumina-on-surface: #1a1830;
+    --lumina-on-surface-variant: #45415f;
+    --lumina-on-surface-muted: rgba(69, 65, 95, 0.85);
+    --lumina-text-gradient: linear-gradient(135deg, #4f31c7 0%, #8a2fd0 100%);
+    /* Popups natifs (select/option) en thème clair : blanc, pas le gris
+       sombre hérité du mode foncé (sinon liste « Inbox » moche/foncée). */
+    color-scheme: light;
+    --lumina-glow: 0 8px 32px rgba(79, 49, 199, 0.22);
     --lumina-nav-bg: rgba(255, 255, 255, 0.88);
-    --lumina-active-nav: rgba(123, 97, 255, 0.12);
+    --lumina-active-nav: rgba(79, 49, 199, 0.12);
 }
 
 /* Décor atmosphérique atténué en clair (les orbes violettes restent, plus douces) */
@@ -302,6 +310,22 @@ body::before {
     background: var(--lumina-card-solid);
     color: var(--lumina-on-surface);
     box-sizing: border-box;
+    color-scheme: dark;
+}
+
+/* Thème clair : popups natifs (spinners, pickers) en mode clair aussi.
+   Le color-scheme:dark ci-dessus prime sur celui hérité de html[data-theme="light"] ;
+   on le rétablit explicitement pour les champs de saisie. */
+html[data-theme="light"] input,
+html[data-theme="light"] select,
+html[data-theme="light"] textarea {
+    color-scheme: light;
+}
+
+/* Thème foncé : on explicite le mode sombre pour que les popups natives
+   (select, date, spinners) suivent le thème même si l'attribut data-theme
+   est absent au chargement. */
+:root {
     color-scheme: dark;
 }
 

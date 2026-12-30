@@ -14,35 +14,36 @@
         }
         <div class="task-badges">
             @{
+                // États des badges portés par des CLASSES (plus de styles inline figés) :
+                // les couleurs vives (thème foncé) et lisibles (thème clair) sont
+                // définies dans TaskItemCard.razor.css + theme-light.css.
+                // Seule l'accent dynamique projet/contexte passe par la variable --badge-accent.
                 var selectedProj = Projects?.FirstOrDefault(p => p.Id == Task.ProjectId);
-                var projStyle = selectedProj != null
-                    ? $"color: {selectedProj.Color}; background-color: {selectedProj.Color}22; border: 1px solid {selectedProj.Color}55; font-weight: 600;"
-                    : "color: rgba(201,196,216,0.6); background-color: rgba(255,255,255,0.03); border: 1px dashed rgba(255,255,255,0.15);";
-                
                 var selectedCtx = Contexts?.FirstOrDefault(c => c.Id == Task.ContextId);
-                var ctxStyle = selectedCtx != null
-                    ? $"color: {selectedCtx.Color}; background-color: {selectedCtx.Color}22; border: 1px solid {selectedCtx.Color}55; font-weight: 600;"
-                    : "color: rgba(201,196,216,0.6); background-color: rgba(255,255,255,0.03); border: 1px dashed rgba(255,255,255,0.15);";
             }
-            
-            <select class="badge-select" style="@projStyle" value="@Task.ProjectId" @onchange="ChangeProject">
-                <option value="" style="color: #e1e3e4; background-color: #1E1B4B;">+ Projet</option>
+
+            <select class="badge-select @(selectedProj != null ? "badge-accented" : "badge-empty")"
+                    style="@(selectedProj != null ? $"--badge-accent: {selectedProj.Color};" : null)"
+                    value="@Task.ProjectId" @onchange="ChangeProject">
+                <option value="">+ Projet</option>
                 @if (Projects != null)
                 {
                     @foreach(var p in Projects.Where(p => p.Status != GtdStatus.Done && p.Status != GtdStatus.Abandoned || p.Id == Task.ProjectId))
                     {
-                        <option value="@p.Id" style="color: #e1e3e4; background-color: #1E1B4B;">@p.Name @(p.Status == GtdStatus.Done ? "(Terminé)" : p.Status == GtdStatus.Abandoned ? "(Abandonné)" : "")</option>
+                        <option value="@p.Id">@p.Name @(p.Status == GtdStatus.Done ? "(Terminé)" : p.Status == GtdStatus.Abandoned ? "(Abandonné)" : "")</option>
                     }
                 }
             </select>
 
-            <select class="badge-select" style="@ctxStyle" value="@Task.ContextId" @onchange="ChangeContext">
-                <option value="" style="color: #e1e3e4; background-color: #1E1B4B;">+ Contexte</option>
+            <select class="badge-select @(selectedCtx != null ? "badge-accented" : "badge-empty")"
+                    style="@(selectedCtx != null ? $"--badge-accent: {selectedCtx.Color};" : null)"
+                    value="@Task.ContextId" @onchange="ChangeContext">
+                <option value="">+ Contexte</option>
                 @if (Contexts != null)
                 {
                     @foreach(var c in Contexts)
                     {
-                        <option value="@c.Id" style="color: #e1e3e4; background-color: #1E1B4B;">@c.Name</option>
+                        <option value="@c.Id">@c.Name</option>
                     }
                 }
             </select>
@@ -50,67 +51,52 @@
             @if (Task.Status == GtdStatus.Sometime)
             {
                 var horizon = Task.Horizon?.Trim().ToLowerInvariant() ?? string.Empty;
-                var horizonStyle = horizon switch
+                var horizonClass = horizon switch
                 {
-                    "this_week" => "color: #ffb4ab; background-color: rgba(147,0,10,0.2); border: 1px solid rgba(255,180,171,0.4); font-weight: 600;",
-                    "this_month" => "color: #f3daff; background-color: rgba(148,0,228,0.2); border: 1px solid rgba(227,181,255,0.4); font-weight: 600;",
-                    "this_year" => "color: #b8f0c8; background-color: rgba(0,120,60,0.2); border: 1px solid rgba(140,220,170,0.4); font-weight: 600;",
-                    "someday" => "color: #c9bfff; background-color: rgba(123,97,255,0.18); border: 1px solid rgba(145,126,255,0.45); font-weight: 600;",
-                    _ => "color: rgba(201,196,216,0.6); background-color: rgba(255,255,255,0.03); border: 1px dashed rgba(255,255,255,0.15);",
+                    "this_week" => "horizon-this_week",
+                    "this_month" => "horizon-this_month",
+                    "this_year" => "horizon-this_year",
+                    "someday" => "horizon-someday",
+                    _ => "badge-empty",
                 };
-                <select class="badge-select horizon-badge" style="@horizonStyle" value="@horizon" @onchange="ChangeHorizon" title="Horizon de planification (GTD)">
-                    <option value="" style="color: #e1e3e4; background-color: #1E1B4B;">🌫️ Horizon</option>
-                    <option value="this_week" style="color: #e1e3e4; background-color: #1E1B4B;">📅 Cette semaine</option>
-                    <option value="this_month" style="color: #e1e3e4; background-color: #1E1B4B;">🗓️ Ce mois-ci</option>
-                    <option value="this_year" style="color: #e1e3e4; background-color: #1E1B4B;">🌱 Cette année</option>
-                    <option value="someday" style="color: #e1e3e4; background-color: #1E1B4B;">💭 Quelquand</option>
+                <select class="badge-select horizon-badge @horizonClass" value="@horizon" @onchange="ChangeHorizon" title="Horizon de planification (GTD)">
+                    <option value="">🌫️ Horizon</option>
+                    <option value="this_week">📅 Cette semaine</option>
+                    <option value="this_month">🗓️ Ce mois-ci</option>
+                    <option value="this_year">🌱 Cette année</option>
+                    <option value="someday">💭 Quelquand</option>
                 </select>
             }
 
             @{
-                // Énergie (GTD) : 1 = faible … 5 = haute. Badge coloré selon le niveau.
+                // Énergie (GTD) : 1 = faible … 5 = haute. Couleur par classe energy-1..energy-5.
                 var energyLevel = Task.EnergyLevel > 0 ? Math.Clamp(Task.EnergyLevel, 1, 5) : 3;
-                var energyStyle = energyLevel switch
-                {
-                    1 => "color: #8fc9ff; background-color: rgba(30,90,160,0.25); border: 1px solid rgba(143,201,255,0.45); font-weight: 600;",
-                    2 => "color: #b8f0c8; background-color: rgba(0,120,60,0.22); border: 1px solid rgba(140,220,170,0.4); font-weight: 600;",
-                    3 => "color: #ffe08a; background-color: rgba(160,120,0,0.2); border: 1px solid rgba(255,224,138,0.4); font-weight: 600;",
-                    4 => "color: #ffc48a; background-color: rgba(180,90,0,0.22); border: 1px solid rgba(255,196,138,0.45); font-weight: 600;",
-                    _ => "color: #ffb4ab; background-color: rgba(147,0,10,0.25); border: 1px solid rgba(255,180,171,0.5); font-weight: 600;",
-                };
             }
-            <select class="badge-select energy-badge" style="@energyStyle" value="@Task.EnergyLevel" @onchange="ChangeEnergy" title="Niveau d'énergie requis (1 = facile, 5 = intense)">
-                <option value="1" style="color: #e1e3e4; background-color: #1E1B4B;">⚡ 1 — Facile</option>
-                <option value="2" style="color: #e1e3e4; background-color: #1E1B4B;">⚡⚡ 2 — Léger</option>
-                <option value="3" style="color: #e1e3e4; background-color: #1E1B4B;">⚡⚡⚡ 3 — Moyen</option>
-                <option value="4" style="color: #e1e3e4; background-color: #1E1B4B;">⚡⚡⚡⚡ 4 — soutenu</option>
-                <option value="5" style="color: #e1e3e4; background-color: #1E1B4B;">⚡⚡⚡⚡⚡ 5 — Intense</option>
+            <select class="badge-select energy-badge energy-@energyLevel" value="@Task.EnergyLevel" @onchange="ChangeEnergy" title="Niveau d'énergie requis (1 = facile, 5 = intense)">
+                <option value="1">⚡ 1 — Facile</option>
+                <option value="2">⚡⚡ 2 — Léger</option>
+                <option value="3">⚡⚡⚡ 3 — Moyen</option>
+                <option value="4">⚡⚡⚡⚡ 4 — soutenu</option>
+                <option value="5">⚡⚡⚡⚡⚡ 5 — Intense</option>
             </select>
 
-            @{
-                var timeStyle = Task.EstimatedTimeMinutes > 0
-                    ? "color: #c9bfff; background-color: rgba(123,97,255,0.18); border: 1px solid rgba(145,126,255,0.45); font-weight: 600;"
-                    : "color: rgba(201,196,216,0.6); background-color: rgba(255,255,255,0.03); border: 1px dashed rgba(255,255,255,0.15);";
-            }
             <input type="number"
-                   class="badge-select time-badge @(Task.EstimatedTimeMinutes > 0 ? "" : "empty-time")"
-                   style="@timeStyle"
+                   class="badge-select time-badge @(Task.EstimatedTimeMinutes > 0 ? "time-set" : "badge-empty empty-time")"
                    min="0" max="1440" step="5"
                    value="@Task.EstimatedTimeMinutes"
                    @onchange="ChangeEstimatedTime"
                    title="Durée estimée en minutes (0 = non estimée)" />
 
             @{
-                var dateStyle = Task.DueDate.HasValue
-                    ? (Task.DueDate.Value.Date < DateTime.Now.Date ? "color: #ffb4ab; background-color: rgba(147,0,10,0.25); border: 1px solid rgba(255,180,171,0.5);"
-                        : Task.DueDate.Value.Date == DateTime.Now.Date ? "color: #f3daff; background-color: rgba(148,0,228,0.25); border: 1px solid rgba(227,181,255,0.5);"
-                        : "color: #c9bfff; background-color: rgba(123,97,255,0.18); border: 1px solid rgba(145,126,255,0.45);")
-                    : "color: rgba(201,196,216,0.6); background-color: rgba(255,255,255,0.03); border: 1px dashed rgba(255,255,255,0.15);";
+                // Échéance : classe selon l'état (retard / aujourd'hui / à venir / vide).
+                var dueClass = !Task.DueDate.HasValue ? "badge-empty empty-date"
+                    : Task.DueDate.Value.Date < DateTime.Now.Date ? "due-overdue"
+                    : Task.DueDate.Value.Date == DateTime.Now.Date ? "due-today"
+                    : "due-future";
             }
-            <input type="date" 
-                   class="badge-select date-badge @(!Task.DueDate.HasValue ? "empty-date" : "")" 
-                   style="@dateStyle" 
-                   value="@(Task.DueDate?.ToString("yyyy-MM-dd") ?? "")" 
+            <input type="date"
+                   class="badge-select date-badge @dueClass"
+                   value="@(Task.DueDate?.ToString("yyyy-MM-dd") ?? "")"
                    @onchange="ChangeDueDate" />
         </div>
     </div>
