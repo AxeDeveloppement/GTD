@@ -42,6 +42,12 @@
 - **csproj v5** : chemins en barres obliques dans `InjectScopedCssMauiAsset` (normalisation Windows).
 - À faire : commit + push → run #43 → lire les annotations via l'API publique.
 
+#### 🎉 RUN #50 — SUCCÈS : APK corrigé publié (2026-12-30 17:45 UTC)
+- **Cause racine finale des runs #46-#49** : `unzip` N'EXISTE PAS sur le runner Windows → les boucles bash `unzip|grep|while` échouaient silencieusement ET faisaient échouer la garde même quand l'APK était BON. Runs #46/#48 : publish incrémental (« projets à jour ») recyclait un APK périmé → fix `Remove-Item bin/obj` avant publish. Runs #49 : garde bash Ko (unzip absent).
+- **Fix définitif (commit `1b97529`)** : bundle CSS versionné dans git + purge bin/obj avant publish + garde et diagnostics réécrits en **pwsh `[System.IO.Compression.ZipFile]`** (fiable sur toutes plateformes) + upload `publish-ci.log` toujours.
+- **Run #50 (id 52803772188, commit `1b97529`) : ✅ SUCCESS** → Release **apk-50** publiée. Vérification locale du APK téléchargé : `assets/wwwroot/css/bundle-scoped-generated.css` **87 863 octets PRÉSENT** ✅ (+ app.css 58 426, theme-light.css, _content scp.css présents).
+- **Action utilisateur** : installer `com.axeldeveloppement.gtd-Signed.apk` depuis la Release **apk-50** et confirmer que l'affichage CSS est correct (apk-35/36 étaient cassés).
+
 #### 📌 Run #46 — versionnage dans git : glob capturé mais publish INCRÉMENTAL stale
 - Commit `7acf2ae` : bundle committé + `Exclude` retiré du glob + cible d'injection supprimée. Résultat : **le fichier est désormais sur disque au checkout** — mais publish = **12 lignes de log** (« projets à jour ») → dotnet publish a réutilisé l'APK/les items du build up-to-date produit par le pre-build, et l'APK publié ne contient PAS le bundle (garde en échec, zéro annotation APK-ENTRY/APK-WWWROOT-COUNT = boucle `unzip|grep|while` en sous-shell tuée par pipefail, à corriger).
 - Hypothèse forte : `CopyScopedCssBundle` (AfterTargets=Build) écrase wwwroot APRÈS l'évaluation du glob → l'APK du build est construit SANS le bundle ; le publish ultérieur voit tout « à jour » et recycle. Correctif下一步 : `dotnet publish` SANS être up-to-date (`-p:_CleanRecord=true` ou purge `bin/obj` Android avant publish).
