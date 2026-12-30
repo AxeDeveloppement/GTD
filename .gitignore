@@ -9,6 +9,9 @@
 # Dossier design local (maquettes, exports, ressources non versionsnées)
 design/
 
+# ⚠️ Secrets MCP (clé Tavily en clair) — JAMAIS committer
+.roo/mcp.json
+
 # Cinetic Studio (skill motion design, tools/cinetic-studio) — venv Python local
 tools/.venv-cinetic/
 
