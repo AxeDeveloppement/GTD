@@ -30,6 +30,26 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore PersonalGTD.Android/PersonalGTD.Android.csproj
 
+      # CRITIQUE : les globs MauiAsset Include="wwwroot\**" du projet Android sont
+      # évaluées à l'évaluation du projet. Sur un checkout CI propre, la copie du
+      # bundle scoped CSS (.razor.css isolés) n'existe pas encore sur disque →
+      # jamais embarquée dans l'APK → app sans style. On construit donc la RCL et
+      # on pose le fichier AVANT dotnet publish (aucune cible MSBuild BeforeTargets
+      # ne s'exécute fiablement pendant publish — prouvé via logs -v:n).
+      - name: Build RCL and stage scoped CSS bundle
+        shell: pwsh
+        run: |
+          dotnet build PersonalGTD.Shared/PersonalGTD.Shared.csproj -c Release
+          $src = "PersonalGTD.Shared/obj/Release/net10.0/scopedcss/bundle/PersonalGTD.Shared.styles.css"
+          $dst = "PersonalGTD.Android/wwwroot/css/bundle-scoped-generated.css"
+          if (-not (Test-Path $src)) {
+            Write-Error "Bundle scoped CSS introuvable : $src"
+            exit 1
+          }
+          New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
+          Copy-Item $src $dst -Force
+          Write-Host "Staged $dst ($((Get-Item $dst).Length) bytes)"
+
       - name: Generate signing key
         run: |
           keytool -genkeypair `
@@ -60,7 +80,7 @@ jobs:
         shell: bash
         run: |
           unzip -l ./publish/*.apk | grep "bundle-scoped-generated" || {
-            echo "::error::bundle-scoped-generated.css ABSENT de l'APK — les styles .razor.css seraient manquants (affichage brut). See CopyScopedCssBundleForPublish in PersonalGTD.Android.csproj."
+            echo "::error::bundle-scoped-generated.css ABSENT de l'APK — les styles .razor.css seraient manquants (affichage brut). Voir l'etape 'Build RCL and stage scoped CSS bundle'."
             exit 1
           }
 

@@ -80,41 +80,27 @@
          ⚠️ CRITIQUE pour l'APK : sans ce fichier, index.html référence un
          css/bundle-scoped-generated.css inexistant et les styles .razor.css
          (isolation CSS) manquent → affichage brut sans mise en page.
-         Deux variantes : Build (dev/run) et publish. ATTENTION : pendant le
-         publish, ComputeResolvedStaticWebAssets (qui évalue les MauiAsset
-         wwwroot\**) s'exécute AVANT la cible Build du projet exécutant —
-         d'où une dépendance explicite BuildProjectReferences pour que la RCL
-         (et donc son bundle scopedcss) soit construite à temps. -->
-    <Target Name="CopyScopedCssBundle" AfterTargets="Build">
-        <Copy SourceFiles="$(RclScopedCssBundle)"
-              DestinationFiles="$(MSBuildProjectDirectory)\wwwroot\css\bundle-scoped-generated.css"
-              SkipUnchangedFiles="false"
-              Condition="Exists('$(RclScopedCssBundle)')" />
-    </Target>
 
-    <Target Name="CopyScopedCssBundleForPublish" BeforeTargets="ComputeResolvedStaticWebAssets">
-        <MSBuild Projects="..\PersonalGTD.Shared\PersonalGTD.Shared.csproj"
-                 Targets="Build"
-                 Properties="Configuration=$(Configuration);TargetFramework=net10.0" />
-        <Message Importance="high" Text="[GTD-CSS] copie bundle depuis $(RclScopedCssBundle) — existe=$(Exists('$(RclScopedCssBundle)'))" />
+         ⚠️ LIMITE CONNUE : les globs d'items (MauiAsset wwwroot\**) sont
+         évalués à l'ÉVALUATION du projet, avant toute exécution de cible.
+         Cette cible (AfterTargets=Build) ne suffit donc PAS pour un
+         `dotnet publish` sur checkout propre (CI) — aucune cible MSBuild
+         BeforeTargets ne s'exécute fiablement pendant publish (prouvé via
+         logs -v:n). Le correctif fiable est l'étape CI "Build RCL and
+         stage scoped CSS bundle" dans .github/workflows/build-android.yml,
+         qui pose le fichier sur DISQUE avant que dotnet publish ne démarre.
+         Cette cible reste utile en dev local (dotnet build + run). -->
+    <PropertyGroup>
+        <RclScopedCssBundle>$(MSBuildProjectDirectory)\..\PersonalGTD.Shared\obj\$(Configuration)\net10.0\scopedcss\bundle\PersonalGTD.Shared.styles.css</RclScopedCssBundle>
+    </PropertyGroup>
+
+    <Target Name="CopyScopedCssBundle" AfterTargets="Build">
         <Copy SourceFiles="$(RclScopedCssBundle)"
               DestinationFiles="$(MSBuildProjectDirectory)\wwwroot\css\bundle-scoped-generated.css"
               SkipUnchangedFiles="false"
               Condition="Exists('$(RclScopedCssBundle)')" />
         <Warning Condition="!Exists('$(RclScopedCssBundle)')" Text="bundle scopedcss RCL introuvable : $(RclScopedCssBundle) — l'APK serait livré sans styles .razor.css" />
     </Target>
-
-    <!-- Diagnostic : liste les MauiAsset wwwroot resolus (le bundle doit y figure) -->
-    <Target Name="GtdListWwwrootAssets" BeforeTargets="ComputeResolvedStaticWebAssets">
-        <ItemGroup>
-            <_GtdWwwrootCss Include="@(MauiAsset)" Condition="$([System.String]::Copy('%(MauiAsset.Identity)').Contains('css'))" />
-        </ItemGroup>
-        <Message Importance="high" Text="[GTD-CSS] MauiAsset css: %(_GtdWwwrootCss.Identity) -> LogicalName=%(_GtdWwwrootCss.LogicalName)" />
-    </Target>
-
-    <PropertyGroup>
-        <RclScopedCssBundle>$(MSBuildProjectDirectory)\..\PersonalGTD.Shared\obj\$(Configuration)\net10.0\scopedcss\bundle\PersonalGTD.Shared.styles.css</RclScopedCssBundle>
-    </PropertyGroup>
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.0" />

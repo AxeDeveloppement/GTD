@@ -20,6 +20,54 @@
 4. **Vérification CRUD multi-utilisateurs** (À faire :-owner_id correct après login Google local)
 5. **Sécurité restante** : rotation des secrets exposés (service_role, mot de passe DB, token sbp_) ; première connexion Google de Dounette.
 
+## 📋 Plan correctif APK sans CSS (2026-12-30) — ✅ IMPLEMENTÉ, en attente de run CI
+
+**Contexte** : l'utilisateur a testé l'APK apk-35 → affichage buggé « comme si le CSS n'était pas chargé ». Diagnostic terminé, correctif identifié mais PAS ENCORE implémenté.
+
+### 🔎 Diagnostic (terminé ✅)
+
+- L'APK contient bien le bundle scoped CSS mais uniquement sous son nom haché RCL (`assets/wwwroot/_content/PersonalGTD.Shared/PersonalGTD.Shared.n9bmbnfygw.bundle.scp.css`, 84538 octets) — `index.html` ne peut pas le référencer (hash changeant).
+- La copie stable `wwwroot/css/bundle-scoped-generated.css` manque des APK CI car les globs `MauiAsset Include="wwwroot\**"` sont évaluées **à l'évaluation du projet** — sur un checkout CI propre, le fichier n'existe pas encore sur disque. Localement ça marchait uniquement parce que le fichier persistait des builds précédents.
+- **Preuve clé** : la cible `CopyScopedCssBundleForPublish` (`BeforeTargets="ComputeResolvedStaticWebAssets"`) **ne s'exécute JAMAIS pendant `dotnet publish`** — zéro trace dans le log publish même en `-v:n` (aucun message `[GTD-CSS]`). Donc l'approche « copie physique » ET l'approche « injection dynamique d'item MauiAsset dans une cible MSBuild » échouent toutes les deux pour le publish.
+- Découverte SDK utile : `Microsoft.AspNetCore.Components.WebView.Maui.targets` → cible `ConvertStaticWebAssetsToMauiAssets` (BeforeTargets `GetMauiItems` etc.) convertit les `StaticWebAsset` (dont les `_content` de la RCL) en `MauiAsset` — c'est le mécanisme d'embarquement des assets RCL, mais il ne crée PAS la copie locale à nom stable.
+
+### ✅ Plan d'exécution — AVANCEMENT
+
+- [x] **Étape CI ajoutée** dans [`.github/workflows/build-android.yml`](.github/workflows/build-android.yml) : « Build RCL and stage scoped CSS bundle » (pwsh) — build `PersonalGTD.Shared -c Release` + copie du bundle vers `PersonalGTD.Android/wwwroot/css/bundle-scoped-generated.css` AVANT « Publish APK (signed) » ; message de la garde mis à jour.
+- [x] **csproj Android nettoyé** : cibles mortes retirées (`CopyScopedCssBundleForPublish`, `GtdDumpMauiAsset`), `CopyScopedCssBundle` (`AfterTargets="Build"`) conservée pour le dev local avec warning si bundle introuvable ; commentaire mis à jour avec la limite connue (globs évalués à l'évaluation du projet).
+- [x] **Vérification locale depuis état propre** (obj/bin supprimés, fichier copie supprimé, build RCL, copie manuelle, publish) : `assets/wwwroot/css/bundle-scoped-generated.css` (84538 octets) PRÉSENT dans `publish_output/com.axeldeveloppement.gtd-Signed.apk` ✅.
+- [ ] **Commit + push** puis surveiller le run CI : la garde doit passer. (État CI précédent : run #38 commit `4b055a7` probablement échoué à la garde, run #37 échoué comme prévu.)
+- [ ] **Télécharger le nouvel APK de Release** (`apk-N`), vérifier la présence du bundle, puis demander à l'utilisateur de retester (l'apk-36 testé par l'utilisateur est cassé — bundle absent, ce confirme par l'analyse des runs).
+- [x] ~~Corriger la ligne 2026-12-30 du tableau « Corrections récentes »~~ ✅ fait (ligne réécrite avec la vraie cause racine et le vrai fix).
+
+1. **Corriger [`.github/workflows/build-android.yml`](.github/workflows/build-android.yml)** — ajouter une étape AVANT « Publish APK (signed) » (PowerShell, windows-latest) :
+   ```yaml
+   - name: Build RCL and stage scoped CSS bundle
+     run: |
+       dotnet build PersonalGTD.Shared/PersonalGTD.Shared.csproj -c Release
+       Copy-Item PersonalGTD.Shared\obj\Release\net10.0\scopedcss\bundle\PersonalGTD.Shared.styles.css PersonalGTD.Android\wwwroot\css\bundle-scoped-generated.css -Force
+   ```
+   → le fichier existe sur disque AVANT que `dotnet publish` n'évalue les globs `MauiAsset`.
+2. **Nettoyer [`PersonalGTD.Android.csproj`](PersonalGTD.Android/PersonalGTD.Android.csproj)** (modifications NON commitées actuelles) : retirer les cibles diagnostiques mortes (`GtdDumpMauiAsset`, `CopyScopedCssBundleForPublish` et les résidus d'injection dynamique d'items), garder `CopyScopedCssBundle` (`AfterTargets="Build"`, utile pour le dev local).
+3. **Vérification locale** : s'assurer que `wwwroot/css/bundle-scoped-generated.css` existe sur disque (build RCL + copie manuelle), puis `dotnet publish` Release, puis `unzip -l` → contrôler `assets/wwwroot/css/bundle-scoped-generated.css` (~84538 octets).
+4. **Commit + push**, surveiller le run CI : l'étape « garde » (échoue si le bundle est absent de l'APK) doit passer. ⚠️ État CI au dernier check : run #38 (commit `4b055a7`, diagnostics) probablement échoué à la garde ; run #37 avait échoué comme prévu.
+5. **Télécharger le nouvel APK de Release** (`apk-N`), vérifier la présence du bundle, puis demander à l'utilisateur de retester.
+6. **Corriger la ligne 2026-12-30 du tableau « Corrections récentes »** ci-dessous : elle affirme à tort que le fix via `CopyScopedCssBundleForPublish` est « Vérifié : présent dans l'APK publish » — c'était vrai localement (fichier persistant) mais FAUX pour le publish/CI (la cible ne tourne jamais). Remplacer par le vrai diagnostic + le fix CI pré-publish.
+
+### 🗂️ Backlog (hors correctif CSS)
+
+- `gh auth login` à refaire (token `gh` invalide → 401/404 ; contournement actuel = `curl` API non authentifiée + pages web GitHub).
+- Rotation des secrets Supabase (action utilisateur — voir section « 🔒 Phase 1 — Sécurité »).
+- Supprimer la branche obsolète `gh-pages` si encore utilisée pour autre chose que le déploiement Pages.
+- Investiguer la différence de taille `app.css` entre CI (58426 octets) et local (56295 octets) — probablement un artefact de conversion de fins de ligne, à confirmer.
+- Bug préexistant : création de projet en mode demo → erreur RLS 42501 dans la console (garde DEMO_MODE manquante dans [`ProjectService.cs`](PersonalGTD.Shared/Services/ProjectService.cs:35)).
+
+### État du dépôt au moment des notes
+
+- Dernier commit poussé : `4b055a7` (diagnostics csproj). Avant : `50ca335` (garde CI), `3d86c76`, `0a60dc5`, `f6c2c5c`.
+- Modifications NON commitées : [`PersonalGTD.Android.csproj`](PersonalGTD.Android/PersonalGTD.Android.csproj) (cibles diagnostiques ci-dessus).
+- `publish_output/com.axeldeveloppement.gtd-Signed.apk` = APK CASSÉ (bundle absent), à ne pas installer.
+
 ## ✅ Ce qui a été fait (cette session)
 
 - **🎨 Passe UX/UI n°6 — thème clair avec bascule sombre/clair persistée** — implémenté, build 0 erreur, vérifié navigateur (toggle → clair → sombre → reload → persisté, 0 erreur console) :
@@ -150,7 +198,7 @@
 
 | Date | Correction |
 |---|---|
-| 2026-12-30 | **APK sans CSS (affichage brut) — cause racine trouvée** : `wwwroot/css/bundle-scoped-generated.css` (styles isolés `.razor.css`) était gitignoré et la cible `CopyScopedCssBundle` (`AfterTargets="Build"`) ne tournait pas avant l'évaluation des `MauiAsset` pendant le publish → le fichier manquait dans l'APK → page sans AUCUNE mise en page. Fix [`PersonalGTD.Android.csproj`](PersonalGTD.Android/PersonalGTD.Android.csproj:80) : nouvelle cible `CopyScopedCssBundleForPublish` (`BeforeTargets="ComputeResolvedStaticWebAssets"`) qui construit la RCL et copie le bundle avant l'évaluation des assets, avec warning si le bundle est introuvable. Vérifié : `assets/wwwroot/css/bundle-scoped-generated.css` (84 Ko) présent dans l'APK publish. |
+| 2026-12-30 | **APK sans CSS (affichage brut) — corrigé pour de bon** : cause racine = les globs `MauiAsset Include="wwwroot\**"` sont évaluées à l'évaluation du projet ; sur checkout CI propre `wwwroot/css/bundle-scoped-generated.css` (styles isolés `.razor.css`, gitignoré) n'existe pas encore sur disque → absent de l'APK apk-32 à apk-36 → affichage brut. ⚠️ L'ancienne cible `CopyScopedCssBundleForPublish` (`BeforeTargets="ComputeResolvedStaticWebAssets"`) ne s'exécute JAMAIS pendant `dotnet publish` (prouvé : zéro trace en log `-v:n`) — la mention « Vérifié » de la version initiale de cette ligne était fausse (vrai seulement en local avec fichier persistant). Fix réel : étape **« Build RCL and stage scoped CSS bundle »** dans [`.github/workflows/build-android.yml`](.github/workflows/build-android.yml) — build de la RCL + copie du bundle vers `PersonalGTD.Android/wwwroot/css/` AVANT `dotnet publish` ; garde CI conservée (échoue si le bundle est absent de l'APK) ; cibles diagnostiques mortes retirées du csproj Android. Vérifié : publish local depuis état propre → `assets/wwwroot/css/bundle-scoped-generated.css` (84538 octets) présent dans l'APK. |
 | 2026-12-30 | **Contrastes du thème clair corrigés + APK Android reconstruit** : [`theme-light.css`](PersonalGTD.Shared/wwwroot/css/theme-light.css:1) considérablement étendu (~490 lignes d'overrides `html[data-theme="light"]` : sidebar avec `!important`, panneaux, cartes, FAB, QuickSearch Ctrl+K, InboxProcessor, WeeklyReview, calendrier Agenda, modal TaskItemCard, page /demo) — plus aucun texte « presque transparent » en mode clair. Vérifié par captures d'écran (inbox, sidebar, quick search, cartes démo). Côté APK : écran blanc constaté sur l'appareil → ajout d'un écran d'erreur de démarrage dans [`PersonalGTD.Android/wwwroot/index.html`](PersonalGTD.Android/wwwroot/index.html:44) (listeners `error`/`unhandledrejection` → écran français avec bouton « Réessayer » au lieu du blanc silencieux) ; toolchain Android local installé en user-space (Temurin JDK 21 + SDK 35/36 dans `~/tools`) → `dotnet publish` Release réussi, APK signé produit (`publish_output/com.axeldeveloppement.gtd-Signed.apk`, 66 Mo). |
 | 2026-12-29 | **Améliorations GTD (points 5 + 6 + 7)** : worker Android réécrit — rappels groupés par contexte avec meilleure tâche par énergie/durée, session Supabase restaurée côté worker (corrige audit CRIT-02), InboxStyle + actions ([`NotificationWorker.cs`](PersonalGTD.Android/Platforms/Android/NotificationWorker.cs:1)) ; filtre d'agenda par contexte via `?ctx=` synchronisé dans l'URL sur les 4 onglets + calendrier ([`Agenda.razor`](PersonalGTD.Shared/Components/Pages/Agenda.razor:1)) ; badges énergie ⚡1-5 et durée estimée en minutes éditables sur chaque carte ([`TaskItemCard.razor`](PersonalGTD.Shared/Components/TaskItemCard.razor:1)). Build Web 0 erreur, vérifié navigateur (capture `agenda_context_energy_verified.png`). SDK Android absent localement → compilation Android déléguée à la CI. |
 | 2026-12-29 | **Améliorations GTD (points 2 + 4)** : horizons de planification (colonne `horizon` migration [`20261229050000_tasks_horizon.sql`](supabase/migrations/20261229050000_tasks_horizon.sql), regroupements dans [`Sometime.razor`](PersonalGTD.Shared/Components/Pages/Sometime.razor:1), sélecteur dans [`TaskItemCard.razor`](PersonalGTD.Shared/Components/TaskItemCard.razor:1)) + revue hebdo interactive (panneau projets dans [`WeeklyReview.razor`](PersonalGTD.Shared/Components/Pages/WeeklyReview.razor:1), liens secondaires via [`ReviewStep.razor`](PersonalGTD.Shared/Components/ReviewStep.razor:1), fenêtre `?from=` dans [`Agenda.razor`](PersonalGTD.Shared/Components/Pages/Agenda.razor:1)). Migrations en production, vérifié navigateur. |
