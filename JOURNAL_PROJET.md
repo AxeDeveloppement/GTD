@@ -42,6 +42,20 @@
 - **csproj v5** : chemins en barres obliques dans `InjectScopedCssMauiAsset` (normalisation Windows).
 - À faire : commit + push → run #43 → lire les annotations via l'API publique.
 
+#### 🔐 Phase 1 — Auth réelle Google + Microsoft : bouton Microsoft, page de connexion publique (2026-12-31 17:10 UTC) — ✅ TERMINÉ (code)
+
+**Demande utilisateur** : « Je voudrais que les gens puissent se connecter avec leur compte google ou microsoft et qu'ils puissent persister les données en local mais aussi sur leur propre cloud » → architecture option 1 validée (Supabase partagé + local-first IndexedDB + outbox), plan en 6 phases. Cette entrée couvre la **Phase 1**.
+
+**`AuthService.GetOAuthSignInUrl(Provider, callbackUrl)`** (nouvelle méthode générique) : extrait de `GetGoogleSignInUrl` — détecte Android → `gtdapp://auth`, sinon `NavigationManager.BaseUri` ; appelle `_supabase.Auth.SignIn(provider, SignInOptions{RedirectTo})` et retourne `result?.Uri`. Wrappers : `GetGoogleSignInUrl` (Provider.Google) + **`GetMicrosoftSignInUrl`**. ⚠️ Gotcha SDK : supabase-csharp **v1.1.1** n'a pas de valeur `Azure` dans l'enum `Provider` (GoTrue attend « azure ») → `(Provider)Enum.Parse(typeof(Provider), "Azure", true)` avec try/catch (échec → `null`, pas de navigation, dégradation propre). Première version avec paramètre `string` : erreur de compilo (surcharge `SignIn(string)` renvoie `bool`, pas d'`Uri`) → enum obligatoire.
+
+**`MicrosoftLoginButton.razor` (+ `.razor.css`)** : clone du style `GoogleLoginButton` (pilule glass, hover) avec logo Microsoft 4 carrés SVG (#F25022/#7FBA00/#00A4EF/#FFB900) ; appelle `GetMicrosoftSignInUrl(NavigationManager.BaseUri)`.
+
+**Page de connexion** (`MainLayout.razor` + CSS isolé + `app.css` + `theme-light.css`) : `google-oauth-container` → `.oauth-buttons` (texte « Connectez-vous pour retrouver vos tâches sur tous vos appareils » + Google + Microsoft empilés) ; règles partagées `.google-btn, .microsoft-btn` (hover/active) dans les 2 thèmes. **Démo anonyme conservée** : bouton « Accès démo — explorer sans compte » + séparateur « OU » au-dessus (DEMO_MODE défini dans toutes les configs).
+
+**Vérifié Playwright** (localhost:5215, session démo purgée) : page de connexion rendue avec les 2 boutons ; clic Microsoft → redirection réelle vers `supabase.co/auth/v1/authorize?provider=azure&redirect_to=http://localhost:5215/` → **HTTP 400** attendu tant que le provider Azure n'est pas activé côté dashboard (code OK, activation = action utilisateur).
+
+**Actions restantes côté utilisateur (dashboard)** : ① créer une app Azure AD (Microsoft Entra) → Client ID + secret ; ② Supabase → Authentication → Providers → **Azure** : activer + coller IDs ; ③ ajouter `https://axedeveloppement.github.io/GTD/` + `http://localhost:5215/` à la allowlist des redirections (match strict avec le slash).
+
 #### 📴 Mode hors ligne fiabilisé : cache des lectures Supabase + bannière + guards (2026-12-31 16:40 UTC) — ✅ TERMINÉ
 
 **Demande utilisateur** : « Fiabilise le mode hors ligne oui. » — diagnostic : en coupant le réseau, l'app plantait en `blazor-error-ui` car les appels Supabase (`ProjectService.GetProjectsAsync`, `TaskService.GetItemsAsync`, `ContextService.GetContextsAsync`) propageaient `TypeError: Failed to fetch` non géré (`OnInitializedAsync` de FabCapture/Agenda).

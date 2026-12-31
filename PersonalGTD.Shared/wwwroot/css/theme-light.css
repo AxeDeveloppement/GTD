@@ -224,7 +224,7 @@ html[data-theme="light"] .login-divider {
     color: rgba(85, 81, 110, 0.7);
 }
 
-html[data-theme="light"] .google-oauth-text {
+html[data-theme="light"] .oauth-text {
     color: #55516e;
 }
 
@@ -238,12 +238,14 @@ html[data-theme="light"] .login-error {
     color: #b3261e;
 }
 
-html[data-theme="light"] .google-btn {
+html[data-theme="light"] .google-btn,
+html[data-theme="light"] .microsoft-btn {
     background-color: rgba(30, 27, 75, 0.04);
     border-color: rgba(30, 27, 75, 0.2);
 }
 
-html[data-theme="light"] .google-btn:hover {
+html[data-theme="light"] .google-btn:hover,
+html[data-theme="light"] .microsoft-btn:hover {
     background-color: rgba(123, 97, 255, 0.08);
 }
 

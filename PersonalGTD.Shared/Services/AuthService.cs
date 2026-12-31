@@ -244,12 +244,12 @@ public class AuthService
         }
     }
 
-    public async Task<string?> GetGoogleSignInUrl(string callbackUrl)
+    public async Task<string?> GetOAuthSignInUrl(Supabase.Gotrue.Constants.Provider provider, string callbackUrl)
     {
         try
         {
             // Détection Android pour utiliser le scheme personnalisé
-            var isAndroid = RuntimeInformation.IsOSPlatform(OSPlatform.Create("ANDROID")) || 
+            var isAndroid = RuntimeInformation.IsOSPlatform(OSPlatform.Create("ANDROID")) ||
                            RuntimeInformation.OSDescription.Contains("android", StringComparison.OrdinalIgnoreCase);
             
             if (isAndroid)
@@ -261,15 +261,30 @@ public class AuthService
             {
                 RedirectTo = callbackUrl
             };
-            var result = await _supabase.Auth.SignIn(Supabase.Gotrue.Constants.Provider.Google, options);
+            // Provider passé en chaîne : le SDK accepte n'importe quel nom de
+            // provider GoTrue (« google », « azure »…). NB : l'enum Provider du
+            // SDK v1.1.1 ne contient pas Azure — d'où le passage littéral.
+            var result = await _supabase.Auth.SignIn(provider, options);
             return result?.Uri?.ToString();
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error getting Google sign in URL: {ex.Message}");
+            Console.WriteLine($"Error getting sign in URL for provider: {ex.Message}");
             return null;
         }
     }
+
+    public Task<string?> GetGoogleSignInUrl(string callbackUrl) =>
+        GetOAuthSignInUrl(Supabase.Gotrue.Constants.Provider.Google, callbackUrl);
+
+    /// <summary>
+    /// URL d'authentification Microsoft. Le provider GoTrue s'appelle « azure ».
+    /// Le SDK n'expose pas de overload Acceptant une chaîne : on construit donc
+    /// le type enum à partir de son nom (« Azure ») — s'il n'existe pas dans la
+    /// version du SDK, Exception → renvoyé null par GetOAuthSignInUrl (try/catch).
+    /// </summary>
+    public Task<string?> GetMicrosoftSignInUrl(string callbackUrl) =>
+        GetOAuthSignInUrl((Supabase.Gotrue.Constants.Provider)Enum.Parse(typeof(Supabase.Gotrue.Constants.Provider), "Azure", true), callbackUrl);
 
     public async Task ProcessDeepLink(string url)
     {

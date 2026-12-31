@@ -1,0 +1,40 @@
+/* Bouton Microsoft — même style que .google-btn (cf. GoogleLoginButton.razor.css) */
+.microsoft-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(255, 255, 255, 0.05);
+    color: var(--lumina-on-surface);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: var(--lumina-radius-full);
+    padding: 0.85rem 1.5rem;
+    font-size: 1rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    width: 100%;
+    gap: 0.75rem;
+    font-family: var(--lumina-font-body);
+}
+
+.microsoft-btn:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    border-color: rgba(0, 164, 239, 0.5);
+    transform: translateY(-2px) scale(1.01);
+}
+
+.microsoft-btn:active {
+    transform: translateY(0) scale(0.98);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.microsoft-icon {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+}
+
+.btn-text {
+    flex-grow: 1;
+    text-align: center;
+}

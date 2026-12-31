@@ -50,11 +50,12 @@ else if (AuthService.CurrentUser == null)
                     <div class="login-divider">OU</div>
                 }
 
-                <div class="google-oauth-container">
-                    <p class="google-oauth-text">
-                        Essayer sans compte avec votre compte Google
+                <div class="oauth-buttons">
+                    <p class="oauth-text">
+                        Connectez-vous pour retrouver vos tâches sur tous vos appareils
                     </p>
                     <GoogleLoginButton />
+                    <MicrosoftLoginButton />
                 </div>
             </div>
 

@@ -1,0 +1,27 @@
+@inject PersonalGTD.Shared.Services.AuthService AuthService
+@inject NavigationManager NavigationManager
+
+<button class="microsoft-btn" @onclick="SignInWithMicrosoft">
+    <svg class="microsoft-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <!-- Logo Microsoft (4 carrés) -->
+        <rect x="2" y="2" width="9.5" height="9.5" fill="#F25022" />
+        <rect x="12.5" y="2" width="9.5" height="9.5" fill="#7FBA00" />
+        <rect x="2" y="12.5" width="9.5" height="9.5" fill="#00A4EF" />
+        <rect x="12.5" y="12.5" width="9.5" height="9.5" fill="#FFB900" />
+    </svg>
+    <span class="btn-text">Se connecter avec Microsoft</span>
+</button>
+
+@code {
+    private async Task SignInWithMicrosoft()
+    {
+        // Même mécanique que Google : l'URL de rappel (BaseUri) doit figurer
+        // dans l'allowlist GoTrue (additional_redirect_urls), slash compris.
+        var callbackUrl = NavigationManager.BaseUri;
+        var url = await AuthService.GetMicrosoftSignInUrl(callbackUrl);
+        if (!string.IsNullOrEmpty(url))
+        {
+            NavigationManager.NavigateTo(url);
+        }
+    }
+}
