@@ -1,5 +1,11 @@
 # 📓 Journal de progression — PersonalGTD
 
+#### ✅ OAuth Microsoft VALIDÉ avec compte réel — connexion personnelle réussie (2026-12-31 18:48 UTC)
+
+**L'utilisateur s'est connecté avec succès via « Se connecter avec Microsoft » avec son compte Microsoft personnel** (`prompt=select_account` + scopes `openid email profile`). La chaîne OAuth complète fonctionne : authorize → Microsoft → callback Supabase → session → app. Le compte professionnel/tenant (celui utilisé pour administrer Entra) ne passe pas — comportement attendu : ce type de compte ne renvoie pas d'adresse email exploitable par GoTrue (ce n'est pas un compte grand public, et ce n'est pas le cas d'usage cible de la démo). Conséquence : la démo accepte les comptes Microsoft personnels ; les comptes pro/organisation restent exclus (documenté, non bloquant pour la vitrine).
+
+**Reste** : valider la persistance des données post-login et l'exécution de la migration `20261231000000_sync_updated_at.sql` (phase 6).
+
 #### 🔐 OAuth Microsoft : « Error getting user email » persistant — cause probable compte pro sans email + `prompt=select_account` (2026-12-31 18:41 UTC) — ✅ correctif appliqué
 
 **Symptôme** : malgré les scopes `openid email profile`, l'erreur « Error getting user email from external provider » persistait chez l'utilisateur.
