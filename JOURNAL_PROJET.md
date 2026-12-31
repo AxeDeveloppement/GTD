@@ -1,5 +1,15 @@
 # 📓 Journal de progression — PersonalGTD
 
+#### 📌 Consigne en attente — accès aux comptes pros Entra (2026-12-31 18:52 UTC)
+
+L'utilisateur souhaite que l'app soit accessible aux **comptes professionnels Microsoft** (Entra ID / organisation), pas seulement aux comptes personnels. Recette officielle Supabase donnée, à faire plus tard par l'utilisateur :
+
+1. **Entra → Vos apps → GTD → Manifeste** : remplacer/ajouter la clé `optionalClaims` avec `xms_edov` + `email` en claims optionnels du `idToken` (et `xms_edov` dans l'`accessToken`) — c'est la config recommandée par la doc Supabase « Guarding against unverified email domains » (backup du JSON avant).
+2. Si le compte pro renvoit toujours un email vide : filet de sécurité Supabase → Authentication → Providers → Azure → **« Allow users without an email »** (dernier recours : emails NULL en base).
+3. Test avec le mail de test Entra ID.
+
+Aucune action code requise de mon côté — 100 % configuration dashboard.
+
 #### ✅ OAuth Microsoft VALIDÉ avec compte réel — connexion personnelle réussie (2026-12-31 18:48 UTC)
 
 **L'utilisateur s'est connecté avec succès via « Se connecter avec Microsoft » avec son compte Microsoft personnel** (`prompt=select_account` + scopes `openid email profile`). La chaîne OAuth complète fonctionne : authorize → Microsoft → callback Supabase → session → app. Le compte professionnel/tenant (celui utilisé pour administrer Entra) ne passe pas — comportement attendu : ce type de compte ne renvoie pas d'adresse email exploitable par GoTrue (ce n'est pas un compte grand public, et ce n'est pas le cas d'usage cible de la démo). Conséquence : la démo accepte les comptes Microsoft personnels ; les comptes pro/organisation restent exclus (documenté, non bloquant pour la vitrine).
