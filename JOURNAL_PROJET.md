@@ -94,6 +94,8 @@
 
 **Actions restantes côté utilisateur (dashboard)** : ① créer une app Azure AD (Microsoft Entra) → Client ID + secret ; ② Supabase → Authentication → Providers → **Azure** : activer + coller IDs ; ③ ajouter `https://axedeveloppement.github.io/GTD/` + `http://localhost:5215/` à la allowlist des redirections (match strict avec le slash).
 
+**Avancement (2026-12-31 17:46 UTC)** : app Microsoft Entra créée par l'utilisateur → **Application (client) ID `aacd5739-541f-4839-830d-0d9f2f5ee3b9`**. Reste : créer un **client secret** dans Entra (Certificates & secrets → New client secret, valeur notée une seule fois) ; Supabase → Authentication → Providers → **Azure** : activer, coller client ID + secret, redirect identifier = `https://jbolffzgbwqystewrxng.supabase.co` ; allowlist des redirections Supabase : ajouter `https://axedeveloppement.github.io/GTD/` + `http://localhost:5215/` (match strict, slash final compris). ⚠️ Le code client n'embarque JAMAIS le secret (il reste côté Supabase uniquement) — aucune modification de code requise.
+
 #### 📴 Mode hors ligne fiabilisé : cache des lectures Supabase + bannière + guards (2026-12-31 16:40 UTC) — ✅ TERMINÉ
 
 **Demande utilisateur** : « Fiabilise le mode hors ligne oui. » — diagnostic : en coupant le réseau, l'app plantait en `blazor-error-ui` car les appels Supabase (`ProjectService.GetProjectsAsync`, `TaskService.GetItemsAsync`, `ContextService.GetContextsAsync`) propageaient `TypeError: Failed to fetch` non géré (`OnInitializedAsync` de FabCapture/Agenda).
