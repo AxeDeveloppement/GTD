@@ -15,20 +15,27 @@
         <p class="page-subtitle">Gérez vos tâches planifiées à une date précise.</p>
     </div>
 
+    @* Passes de 2 semaines. Deux modes :
+       - `?from=` (lien externe, ex. revue hebdo) → bannière avec le label des dates
+       - sinon → les deux boutons toujours visibles, basculent d'un clic.
+       L'ancien lien « 2 prochaines semaines » pointait vers /agenda?from=0, une URL
+       identique à l'URL courante → Blazor ne re-rendait pas = bouton inerte. *@
     @if (activeTab == AgendaTab.Window && windowLabel != null)
     {
         <div class="agenda-window-banner">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
             <span>Fenêtre : <strong>@windowLabel</strong></span>
-            <a class="agenda-window-link" href="/agenda?from=0">2 prochaines semaines →</a>
-            <button class="agenda-window-close" @onclick="() => SetActiveTab(AgendaTab.Calendar)" aria-label="Quitter la fenêtre">✕</button>
+            <button class="agenda-window-link" @onclick="ShowPastWindow">← Passée : @pastLabel</button>
+            <button class="agenda-window-link" @onclick="ShowFutureWindow">Futures : @futureLabel →</button>
+            <button class="agenda-window-close" @onclick="ClearWindow" aria-label="Quitter la fenêtre">✕</button>
         </div>
     }
-    else if (windowFromDays == null)
+    else
     {
         <div class="agenda-window-links">
-            <a class="agenda-window-link" href="/agenda?from=-14">← 2 dernières semaines</a>
-            <a class="agenda-window-link" href="/agenda?from=0">2 prochaines semaines →</a>
+            <span class="agenda-window-hint">Passes de 2 semaines :</span>
+            <button class="agenda-window-link" @onclick="ShowPastWindow">← Passée : @pastLabel</button>
+            <button class="agenda-window-link" @onclick="ShowFutureWindow">Futures : @futureLabel →</button>
         </div>
     }
 
@@ -227,12 +234,61 @@
 
         if (!int.TryParse(fromRaw.Trim(), out var from)) return;
 
+        ApplyWindow(from);
+    }
+
+    // Libellés explicites des deux passes. Ils DOIVENT correspondre exactement
+    // à la fenêtre appliquée par ApplyWindow (bornes incluses), sinon l'utilisateur
+    // voit une plage différente de celle affichée dans la bannière.
+    // Passée : [hier-13 ; hier] = les 14 derniers jours sans aujourd'hui (onglet En retard).
+    // Futures : [demain ; demain+13] = les 14 prochains jours sans aujourd'hui (onglet Aujourd'hui).
+    private string pastLabel => $"{DateTime.Now.Date.AddDays(-14):dd MMM} → {DateTime.Now.Date.AddDays(-1):dd MMM}";
+    private string futureLabel => $"{DateTime.Now.Date.AddDays(1):dd MMM} → {DateTime.Now.Date.AddDays(14):dd MMM yyyy}";
+
+    // Applique une fenêtre de 14 jours décalée de `from` jours par rapport à
+    // aujourd'hui : [today+from ; today+from+13], bornes incluses. La fenêtre
+    // exclut toujours aujourd'hui pour coller aux libellés des boutons :
+    // from=-14 → les 2 dernières semaines (hier-13 → hier) ; from=+1 → les 2
+    // prochaines semaines (demain → demain+13).
+    private void ApplyWindow(int from)
+    {
         var fromDay = DateTime.Now.Date.AddDays(from);
-        var toDay = DateTime.Now.Date.AddDays(from + 14);
+        var toDay = DateTime.Now.Date.AddDays(from + 13);
         windowFromDays = from;
-        windowToDays = from + 14;
+        windowToDays = from + 13;
         windowLabel = $"{fromDay:dd MMM} → {toDay:dd MMM yyyy}";
         activeTab = AgendaTab.Window;
+    }
+
+    private void ShowPastWindow()
+    {
+        // Les tâches d'aujourd'hui ont leur propre onglet (« Aujourd'hui ») :
+        // la passe « Passée » s'arrête donc à hier.
+        ApplyWindow(-14);
+        SyncWindowToUrl();
+    }
+
+    private void ShowFutureWindow()
+    {
+        ApplyWindow(1);
+        SyncWindowToUrl();
+    }
+
+    private void ClearWindow()
+    {
+        windowFromDays = null;
+        windowToDays = null;
+        windowLabel = null;
+        SetActiveTab(AgendaTab.Calendar);
+        NavigationManager.NavigateTo(NavigationManager.Uri.Split('?')[0]);
+    }
+
+    private void SyncWindowToUrl()
+    {
+        var baseUri = NavigationManager.Uri.Split('?')[0];
+        var qs = new List<string> { $"from={windowFromDays}" };
+        if (selectedContextId.HasValue) qs.Add($"ctx={selectedContextId.Value}");
+        NavigationManager.NavigateTo(baseUri + "?" + string.Join("&", qs));
     }
 
     private async Task LoadTasksAsync()

@@ -42,6 +42,21 @@
 - **csproj v5** : chemins en barres obliques dans `InjectScopedCssMauiAsset` (normalisation Windows).
 - À faire : commit + push → run #43 → lire les annotations via l'API publique.
 
+#### 📅 Agenda : boutons « passes de 2 semaines » réparés + ciblage explicite (2026-12-31 01:40 UTC) — ✅ TERMINÉ
+
+**Signalé par l'utilisateur** : « Les btn les 2 dernières semaines et les 2 prochaines semaines ne fonctionnent pas. Et je ne comprends pas ce qu'ils ciblent exactement ? Si nous sommes début janvier, le calendrier s'affiche en entier, qu'est-ce que les 2 prochaines semaines afficheraient ? »
+
+**Diagnostic — cause racine** : les deux boutons étaient en réalité des liens `<a href="/agenda?from=0">` / `?from=-14`. Le lien « 2 prochaines semaines » pointait vers `/agenda?from=0`, une URL **identique à l'URL courante** → aucun changement de localisation → Blazor ne re-rendait pas = bouton inerte. Le ciblage était aussi ambigu : `from=0` = [aujourd'hui ; +14], jamais explicité.
+
+**Corrections** (`Agenda.razor` + `app.css`) :
+- Les 2 liens remplacés par de vrais `<button @onclick>` : `ShowPastWindow` / `ShowFutureWindow` / `ClearWindow` → re-render client garanti.
+- Libellés explicites avec dates calculées, toujours visibles avec l'indice « Passes de 2 semaines : » : « ← Passée : 17 Dec → 30 Dec » / « Futures : 01 Jan → 14 Jan 2027 → ». L'utilisateur ne devine plus le ciblage.
+- `ParseWindowParameter` refactoré → `ApplyWindow(from)` + `SyncWindowToUrl()` (l'URL `?from=` reste partageable, ex. lien revue hebdo `/agenda?from=-14`).
+- Réconciliation des bornes : fenêtres = 14 jours **inclusifs excluant aujourd'hui** ([hier−13 ; hier] et [demain ; demain+13]) pour que les bannières correspondent exactement aux libellés (écart d'1 jour corrigé). Aujourd'hui a déjà son propre onglet.
+- CSS : `.agenda-window-hint` + `cursor: pointer` / `font-family: inherit` sur `.agenda-window-link` (désormais `<button>`).
+
+**Vérifié** Playwright (1280×800, après click-through démo) : état initial = indice + 2 boutons datés ; clic Futures → bannière « 01 Jan → 14 Jan 2027 », URL `?from=1` ; clic Passée → bannière « 17 Dec → 30 Dec 2026 », URL `?from=-14` ; ✕ Quitter → retour aux boutons, URL propre. Screens `agenda_window_*_v2.png`.
+
 #### 🎨 Titres des tâches et des projets : présentation raffinée (2026-12-31 01:25 UTC) — ✅ TERMINÉ
 
 **Signalé par l'utilisateur** : « Je trouve les titres des tâches et des projets mal présentés. Ce n'est pas classe ni joli ».

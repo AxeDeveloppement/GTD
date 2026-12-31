@@ -1802,6 +1802,12 @@ code {
     color: var(--lumina-primary, #917eff) !important;
 }
 
+.agenda-window-hint {
+    color: var(--lumina-on-surface-muted, #c9c4d8) !important;
+    font-size: 0.8rem !important;
+    font-weight: 500 !important;
+}
+
 .agenda-window-link {
     color: #c9bfff !important;
     text-decoration: none !important;
@@ -1812,6 +1818,8 @@ code {
     background: rgba(145, 126, 255, 0.15) !important;
     border: 1px solid rgba(145, 126, 255, 0.35) !important;
     transition: all 0.2s !important;
+    cursor: pointer !important;
+    font-family: inherit !important;
 }
 
 .agenda-window-link:hover {
