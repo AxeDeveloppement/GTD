@@ -263,7 +263,12 @@ public class AuthService
                 // Scopes OpenID + email + profile : sans « email », Microsoft ne
                 // renvoie pas l'adresse dans l'ID token et GoTrue échoue sur
                 // « Error getting user email from external provider ».
-                Scopes = "openid email profile"
+                Scopes = "openid email profile",
+                // « prompt=select_account » force Microsoft à afficher le choix
+                // du compte : évite qu'un compte déjà connecté dans le navigateur
+                // (souvent un compte pro sans e-mail public) ne soit utilisé en
+                // silence et ne fasse échouer GoTrue.
+                QueryParams = new Dictionary<string, string> { ["prompt"] = "select_account" }
             };
             // Provider passé en chaîne : le SDK accepte n'importe quel nom de
             // provider GoTrue (« google », « azure »…). NB : l'enum Provider du
