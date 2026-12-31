@@ -5,8 +5,6 @@
 @inject IProjectService ProjectService
 @inject IContextService ContextService
 
-@* Horizons de planification (Natural Planning Model de GTD) *@
-
 <PageTitle>Un jour / Peut-être - Mon organiseur</PageTitle>
 
 <div class="gtd-container">
@@ -33,38 +31,11 @@
         }
         else
         {
-            var grouped = SortTasks(tasks)
-                .GroupBy(t => NormalizeHorizon(t.Horizon))
-                .ToDictionary(g => g.Key, g => g.ToList());
-
-            @foreach (var (horizonKey, label, emoji) in HorizonDefinitions)
+            @* Liste simple triée par énergie puis durée — le calendrier (/agenda)
+               reste la seule notion temporelle ; plus de regroupement « Horizon ». *@
+            @foreach (var task in SortTasks(tasks))
             {
-                if (!grouped.TryGetValue(horizonKey, out var groupTasks) || !groupTasks.Any()) { continue; }
-
-                <div class="horizon-group">
-                    <h3 class="horizon-title">
-                        <span>@emoji @label</span>
-                        <span class="horizon-count">@groupTasks.Count</span>
-                    </h3>
-                    @foreach (var task in groupTasks)
-                    {
-                        <TaskItemCard Task="task" Projects="projects" Contexts="contexts" OnTaskUpdated="HandleTaskUpdated" OnTaskDeleted="DeleteItemAsync" />
-                    }
-                </div>
-            }
-
-            if (grouped.TryGetValue("", out var unplanned) && unplanned.Any())
-            {
-                <div class="horizon-group horizon-unplanned">
-                    <h3 class="horizon-title">
-                        <span>🌫️ Non planifié</span>
-                        <span class="horizon-count">@unplanned.Count</span>
-                    </h3>
-                    @foreach (var task in unplanned)
-                    {
-                        <TaskItemCard Task="task" Projects="projects" Contexts="contexts" OnTaskUpdated="HandleTaskUpdated" OnTaskDeleted="DeleteItemAsync" />
-                    }
-                </div>
+                <TaskItemCard Task="task" Projects="projects" Contexts="contexts" OnTaskUpdated="HandleTaskUpdated" OnTaskDeleted="DeleteItemAsync" />
             }
         }
     </div>
@@ -74,21 +45,6 @@
     private IEnumerable<GtdItem>? tasks;
     private List<GtdProject>? projects;
     private List<GtdContext>? contexts;
-
-    private static readonly (string Key, string Label, string Emoji)[] HorizonDefinitions =
-    {
-        ("this_week", "Cette semaine", "📅"),
-        ("this_month", "Ce mois-ci", "🗓️"),
-        ("this_year", "Cette année", "🌱"),
-        ("someday", "Un jour, peut-être", "💭"),
-    };
-
-    private static string NormalizeHorizon(string? horizon) =>
-        horizon?.Trim().ToLowerInvariant() switch
-        {
-            "this_week" or "this_month" or "this_year" or "someday" => horizon!.Trim().ToLowerInvariant(),
-            _ => string.Empty,
-        };
 
     protected override async Task OnInitializedAsync()
     {

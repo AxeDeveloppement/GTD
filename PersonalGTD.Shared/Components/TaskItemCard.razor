@@ -48,26 +48,6 @@
                 }
             </select>
 
-            @if (Task.Status == GtdStatus.Sometime)
-            {
-                var horizon = Task.Horizon?.Trim().ToLowerInvariant() ?? string.Empty;
-                var horizonClass = horizon switch
-                {
-                    "this_week" => "horizon-this_week",
-                    "this_month" => "horizon-this_month",
-                    "this_year" => "horizon-this_year",
-                    "someday" => "horizon-someday",
-                    _ => "badge-empty",
-                };
-                <select class="badge-select horizon-badge @horizonClass" value="@horizon" @onchange="ChangeHorizon" title="Horizon de planification (GTD)">
-                    <option value="">🌫️ Horizon</option>
-                    <option value="this_week">📅 Cette semaine</option>
-                    <option value="this_month">🗓️ Ce mois-ci</option>
-                    <option value="this_year">🌱 Cette année</option>
-                    <option value="someday">💭 Un jour, peut-être</option>
-                </select>
-            }
-
             @{
                 // Énergie (GTD) : 1 = faible … 5 = haute. Couleur par classe energy-1..energy-5.
                 var energyLevel = Task.EnergyLevel > 0 ? Math.Clamp(Task.EnergyLevel, 1, 5) : 3;
@@ -80,12 +60,20 @@
                 <option value="5">⚡⚡⚡⚡⚡ 5 — Intense</option>
             </select>
 
-            <input type="number"
-                   class="badge-select time-badge @(Task.EstimatedTimeMinutes > 0 ? "time-set" : "badge-empty empty-time")"
-                   min="0" max="1440" step="5"
-                   value="@Task.EstimatedTimeMinutes"
-                   @onchange="ChangeEstimatedTime"
-                   title="Durée estimée en minutes (0 = non estimée)" />
+            <select class="badge-select time-badge @(Task.EstimatedTimeMinutes > 0 ? "time-set" : "badge-empty empty-time")"
+                    value="@DurationValue"
+                    @onchange="ChangeEstimatedTime"
+                    title="Durée estimée de la tâche">
+                <option value="0">⏱ Durée</option>
+                @foreach (var d in DurationOptions)
+                {
+                    <option value="@d.Minutes">@d.Label</option>
+                }
+                @if (Task.EstimatedTimeMinutes > 0 && !DurationOptions.Any(o => o.Minutes == Task.EstimatedTimeMinutes))
+                {
+                    <option value="@Task.EstimatedTimeMinutes">@FormatDuration(Task.EstimatedTimeMinutes)</option>
+                }
+            </select>
 
             @{
                 // Échéance : classe selon l'état (retard / aujourd'hui / à venir / vide).
@@ -266,12 +254,6 @@
         await OnTaskUpdated.InvokeAsync(Task);
     }
 
-    private async Task ChangeHorizon(ChangeEventArgs e)
-    {
-        Task.Horizon = e.Value?.ToString()?.Trim().ToLowerInvariant() ?? string.Empty;
-        await OnTaskUpdated.InvokeAsync(Task);
-    }
-
     private async Task ChangeEnergy(ChangeEventArgs e)
     {
         if (int.TryParse(e.Value?.ToString(), out var level))
@@ -284,6 +266,39 @@
         if (int.TryParse(e.Value?.ToString(), out var minutes))
             Task.EstimatedTimeMinutes = Math.Clamp(minutes, 0, 1440);
         await OnTaskUpdated.InvokeAsync(Task);
+    }
+
+    // ── Durée explicite ─────────────────────────────────────────────
+    // L'utilisateur voyait un nombre nu (« 60 ») sans unité : on affiche
+    // désormais des durées avec unités (« 45 min », « 1 h », « 1 h 30 »…).
+    // Le modèle conserve des minutes (EstimatedTimeMinutes), inchangé.
+    private static readonly (int Minutes, string Label)[] DurationOptions =
+    {
+        (5,   "5 min"),
+        (10,  "10 min"),
+        (15,  "15 min"),
+        (20,  "20 min"),
+        (30,  "30 min"),
+        (45,  "45 min"),
+        (60,  "1 h"),
+        (90,  "1 h 30"),
+        (120, "2 h"),
+        (180, "3 h"),
+        (240, "4 h"),
+        (360, "6 h"),
+        (480, "8 h"),
+    };
+
+    private string DurationValue => Task.EstimatedTimeMinutes <= 0
+        ? "0"
+        : Task.EstimatedTimeMinutes.ToString();
+
+    private static string FormatDuration(int minutes)
+    {
+        if (minutes < 60) return $"{minutes} min";
+        var h = minutes / 60;
+        var m = minutes % 60;
+        return m == 0 ? $"{h} h" : $"{h} h {m}";
     }
 
     private bool isModalOpen = false;

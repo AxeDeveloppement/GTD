@@ -592,31 +592,6 @@ html[data-theme="light"] .badge-select.badge-empty {
    trop délavés → badges « pastel noyé »). Fonds teintés à ~14-18%,
    bordures à ~45-55%, encres inchangées (déjà AA). ── */
 
-/* Horizon (page « Un jour ») */
-html[data-theme="light"] .badge-select.horizon-this_week {
-    color: #8f1f16;
-    background-color: rgba(147, 0, 10, 0.14);
-    border-color: rgba(143, 31, 22, 0.50);
-}
-
-html[data-theme="light"] .badge-select.horizon-this_month {
-    color: #7a2ea8;
-    background-color: rgba(148, 0, 228, 0.13);
-    border-color: rgba(122, 46, 168, 0.50);
-}
-
-html[data-theme="light"] .badge-select.horizon-this_year {
-    color: #1c6b3c;
-    background-color: rgba(0, 120, 60, 0.13);
-    border-color: rgba(28, 107, 60, 0.50);
-}
-
-html[data-theme="light"] .badge-select.horizon-someday {
-    color: #4f31c7;
-    background-color: rgba(79, 49, 199, 0.15);
-    border-color: rgba(79, 49, 199, 0.50);
-}
-
 /* Énergie (⚡ 1-5) : le jaune/vert pastel du thème foncé était illisible ici */
 html[data-theme="light"] .badge-select.energy-1 {
     color: #0f4f8f;

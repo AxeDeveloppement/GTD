@@ -42,6 +42,20 @@
 - **csproj v5** : chemins en barres obliques dans `InjectScopedCssMauiAsset` (normalisation Windows).
 - À faire : commit + push → run #43 → lire les annotations via l'API publique.
 
+#### 🗑️ Suppression du concept « Horizon » + durée explicite avec unités (2026-12-31 01:07 UTC) — ✅ TERMINÉ
+
+**Signalé par l'utilisateur** : « cette semaine, Cette année, horizon etc tout en ayant le calendrier plus loin qui peut dire tout l'opposé. Ce n'est pas cohérent cette organisation. Et d'ailleurs horizon, c'est quoi ? » — le concept GTD « Horizon » (Natural Planning Model) était jugé incohérent avec l'agenda. + « Il y a aussi un pb avec la notion de durée. Ce n'est pas explicite. L'utilisateur voit 60 mais ne sait pas à quoi ça correspond ».
+
+**Décision (option 1 choisie par l'utilisateur)** : suppression complète de « Horizon » de l'UI — le calendrier (/agenda) reste la seule notion temporelle.
+
+**Corrections** :
+- `TaskItemCard.razor` : badge select Horizon supprimé (bloc lines 51-69) + handler `ChangeHorizon` supprimé. Le modèle `GtdItem.Horizon` et la colonne DB sont conservés intacts (aucune migration).
+- `Sometime.razor` : plus de regroupement par horizon (`HorizonDefinitions`, `NormalizeHorizon`, sections `.horizon-group`) → **liste simple triée par énergie puis durée** (`SortTasks` conservé).
+- `TaskItemCard.razor` : le champ durée nu (`input type=number`, affichait « 60 » sans unité) → **select avec unités explicites** : « ⏱ Durée », « 5 min » … « 45 min », « 1 h », « 1 h 30 », « 2 h » … « 8 h ». Valeur stockée toujours en minutes (`EstimatedTimeMinutes`), valeur hors-forfait affichée via `FormatDuration`.
+- CSS nettoyé : `horizon-*` (TaskItemCard.razor.css, theme-light.css), `.horizon-group/.horizon-title/.horizon-count` (app.css), `input[type=number].time-badge` → `select.time-badge`.
+
+**Vérifié** Playwright 1280×800 : 0 élément horizon dans le DOM, page « Un jour / Peut-être » = liste plate (2 cartes), badge durée = SELECT avec les 13 options à unités, alignement carte toujours `center`.
+
 #### 🃏 Carte tâche : alignement du bloc actions + horizon « Un jour, peut-être » (2026-12-31 00:40 UTC) — ✅ TERMINÉ
 
 **Signalé par l'utilisateur (screenshots)** :

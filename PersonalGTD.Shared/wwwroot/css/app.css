@@ -1705,41 +1705,6 @@ code {
     50% { opacity: 0.6; }
 }
 
-/* GTD : Groupes d'horizons de planification (Un jour / Peut-être) */
-.horizon-group {
-    margin-bottom: 1.75rem;
-}
-
-.horizon-title {
-    display: flex !important;
-    align-items: center !important;
-    gap: 0.5rem !important;
-    font-size: 0.85rem !important;
-    font-weight: 600 !important;
-    text-transform: uppercase !important;
-    letter-spacing: 0.08em !important;
-    color: var(--lumina-primary, #917eff) !important;
-    margin: 0 0 0.75rem 0.25rem !important;
-}
-
-.horizon-count {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    min-width: 20px !important;
-    height: 20px !important;
-    padding: 0 0.4rem !important;
-    border-radius: 999px !important;
-    background: rgba(145, 126, 255, 0.18) !important;
-    border: 1px solid rgba(145, 126, 255, 0.35) !important;
-    color: #c9bfff !important;
-    font-size: 0.72rem !important;
-}
-
-.horizon-unplanned .horizon-title {
-    color: rgba(201, 196, 216, 0.65) !important;
-}
-
 /* GTD : Panneau de revue des projets (revue hebdomadaire) */
 .project-review-panel {
     margin: 0.25rem 0 1.25rem 1rem !important;
