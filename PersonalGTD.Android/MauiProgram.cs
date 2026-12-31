@@ -24,6 +24,12 @@ public static class MauiProgram
 		builder.Logging.AddDebug();
 #endif
 
+		// Local-first (phase 2) : cache IndexedDB + repository par utilisateur.
+		// WebView Android fournit indexedDB → le script local-store.js doit être
+		// référencé dans PersonalGTD.Android/wwwroot/index.html.
+		builder.Services.AddScoped<LocalStore>();
+		builder.Services.AddScoped<LocalGtdRepository>();
+
 		builder.Services.AddScoped<ITaskService, TaskService>();
 		builder.Services.AddScoped<IProjectService, ProjectService>();
 		builder.Services.AddScoped<IContextService, ContextService>();

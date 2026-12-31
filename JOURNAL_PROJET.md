@@ -42,6 +42,26 @@
 - **csproj v5** : chemins en barres obliques dans `InjectScopedCssMauiAsset` (normalisation Windows).
 - À faire : commit + push → run #43 → lire les annotations via l'API publique.
 
+#### 💾 Phase 2 — Local-first : cache IndexedDB `gtd_local` + repository par utilisateur (2026-12-31 17:18 UTC) — ✅ TERMINÉ (code)
+
+**Demande validée** : architecture « option 1 » — Supabase partagé (RLS owner_id) + IndexedDB comme source instantanée + sync incrémentale + outbox. Cette entrée couvre la **Phase 2** (la Phase 1Auth Google/Microsoft est détaillée ci-dessous).
+
+**`local-store.js`** (`PersonalGTD.Shared/wwwroot/js/`, chargé via `_content/PersonalGTD.Shared/js/local-store.js` dans les 2 index.html Web + Android) : base IndexedDB unique `gtd_local` (v1), object store `kv`, clés préfixées `{namespace}|{clé}` via `IDBKeyRange.bound`. API `window.__gtdLocalStore` : put/get/getAll/remove/setMeta/getMeta/clearNamespace — toutes promise-based, **erreurs avalées → vide/null** (un cache cassé équivaut à un cache vide, jamais une exception dans l'app). Méta par namespace réservée à la phase 3 (`lastSync`).
+
+**`LocalStore.cs`** : pont JSInterop (InvokeAsync bool/List<T>/JsonElement), clés = `Id` (Guid) des modèles via réflexion, `UserNamespace(collection, userId)` = `tasks:{userId}` → isolation stricte par compte. ⚠️ Gotcha : `IJSVoidResult` **n'existe pas** en Blazor → JS renvoie `true`/`false`, C# invoque `InvokeAsync<bool>`.
+
+**`LocalGtdRepository.cs`** : collections complètes par utilisateur (jeux GTD = quelques Ko) ; `Save*Async` = purge + réécriture (pas de résidus d'éléments supprimés serveur) ; `ClearUserAsync(userId)` purge les 3 namespaces.
+
+**Services intégrés** : `TaskService`/`ProjectService`/`ContextService` prennent `LocalGtdRepository` en constructeur → lecture réseau OK = `Save*` (cache alimenté) ; échec réseau = fallback `Load*` (IndexedDB) avant la dégradation liste vide. `TaskService.RefreshLocalCacheAsync` après Insert/Update/Delete ; Project/Context idem via leur propre `RefreshLocalCacheAsync`. ⚠️ Le cache n'est écrit que sur réponse réseau/cache SW réussie — jamais avec une dégradation « liste vide » (écraserait un cache utile).
+
+**Démo anonyme exclue du cache** : `TaskService.CacheForCurrentUserAsync` return early si `DemoUserId` (pas de session réelle → données démo jamais persistées, conforme à la demande « Essayez sans compte » non persisté).
+
+**Logout → purge** : `AuthService.SetLocalRepository` (injection post-construction, évite le cycle DI auth ↔ repository) + `LogoutAsync` capture `previousUserId` puis `ClearUserAsync` → un autre compte sur le même appareil ne lit jamais les données du sortant. Câblé dans `AuthListener.OnInitialized`.
+
+**DI** : `LocalStore` + `LocalGtdRepository` scoping dans `Program.cs` (Web) + `MauiProgram.cs` (Android ; WebView Android fournit indexedDB).
+
+**Vérifié Playwright** : build 0 erreur ; `__gtdLocalStore` chargé, put→getAll→clearNamespace OK ; session démo → `tasks:{demoGuid}` = **0 tâche** (garde démo respectée), base `gtd_local` créée. Cache réellement peuplé = utilisatrices connectées (phase 6 : test avec compte réel).
+
 #### 🔐 Phase 1 — Auth réelle Google + Microsoft : bouton Microsoft, page de connexion publique (2026-12-31 17:10 UTC) — ✅ TERMINÉ (code)
 
 **Demande utilisateur** : « Je voudrais que les gens puissent se connecter avec leur compte google ou microsoft et qu'ils puissent persister les données en local mais aussi sur leur propre cloud » → architecture option 1 validée (Supabase partagé + local-first IndexedDB + outbox), plan en 6 phases. Cette entrée couvre la **Phase 1**.

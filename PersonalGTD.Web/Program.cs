@@ -17,6 +17,10 @@ try
     Console.WriteLine("💉 Injection des services...");
     builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 
+    // Local-first (phase 2) : cache IndexedDB + repository par utilisateur.
+    builder.Services.AddScoped<LocalStore>();
+    builder.Services.AddScoped<LocalGtdRepository>();
+
     builder.Services.AddScoped<ITaskService, TaskService>();
     builder.Services.AddScoped<IProjectService, ProjectService>();
     builder.Services.AddScoped<IContextService, ContextService>();

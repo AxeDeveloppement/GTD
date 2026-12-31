@@ -1,5 +1,6 @@
 @using PersonalGTD.Shared.Services
 @inject AuthService AuthService
+@inject LocalGtdRepository LocalRepo
 @inject NavigationManager NavigationManager
 @implements IDisposable
 
@@ -8,6 +9,9 @@
     {
         AuthService.OnAuthStateChanged += HandleAuthStateChanged;
         DeepLinkQueue.LinkEnqueued += HandleDeepLinkEnqueued;
+        // Câble le purge du cache local-first au logout (phase 2) — injection
+        // post-construction pour éviter un cycle AuthService ↔ LocalGtdRepository.
+        AuthService.SetLocalRepository(LocalRepo);
         CheckCurrentSession();
         // Consommer les deep links OAuth arrivés avant le démarrage du circuit
         // (ex. : retour depuis le navigateur avant que BlazorWebView ne soit prêt).

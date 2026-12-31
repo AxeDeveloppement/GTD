@@ -368,8 +368,17 @@ public class AuthService
         NotifyAuthenticationStateChanged();
     }
 
+    private LocalGtdRepository? _localRepository;
+
+    /// <summary>
+    /// Injecté après construction (les services locaux dépendent de l'auth ;
+    /// l'injection inverse ici évite un cycle de dépendances au resolve DI).
+    /// </summary>
+    public void SetLocalRepository(LocalGtdRepository local) => _localRepository = local;
+
     public async Task LogoutAsync()
     {
+        var previousUserId = CurrentUserId;
         CurrentUser = null;
         CurrentUserId = null;
         try
@@ -379,6 +388,13 @@ public class AuthService
             await _sessionStorage.RemoveItemAsync("gtd_user_id");
         }
         catch { }
+        // Purge du cache local-first de l'utilisateur sortant (phase 2) :
+        // un autre compte sur le même appareil ne doit jamais lire ces données.
+        if (previousUserId != null && _localRepository != null)
+        {
+            try { await _localRepository.ClearUserAsync(previousUserId.Value); }
+            catch { }
+        }
         NotifyAuthenticationStateChanged();
     }
 }

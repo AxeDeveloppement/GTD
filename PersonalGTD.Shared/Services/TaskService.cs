@@ -7,11 +7,13 @@ public class TaskService : ITaskService
 {
     private readonly Client _supabase;
     private readonly AuthService _authService;
+    private readonly LocalGtdRepository _local;
 
-    public TaskService(Client supabase, AuthService authService)
+    public TaskService(Client supabase, AuthService authService, LocalGtdRepository local)
     {
         _supabase = supabase;
         _authService = authService;
+        _local = local;
     }
 
     // La protection des données est désormais assurée par la RLS Supabase
@@ -78,6 +80,8 @@ public class TaskService : ITaskService
         try
         {
             var response = await _supabase.From<GtdItem>().Get();
+            // Lecture réseau réussie → on alimente le cache local-first (phase 2).
+            await CacheForCurrentUserAsync(response.Models);
 #if DEMO_MODE
             if (_authService.CurrentUserId == DemoUserId)
             {
@@ -91,11 +95,35 @@ public class TaskService : ITaskService
         }
         catch (Exception)
         {
-            // Hors ligne : le SW sert la dernière copie des GET déjà vus ; en son
-            // absence on dégrade en liste vide plutôt que de propager l'exception
-            // (blazor-error-ui). Consultation OK, écritures impossibles.
+            // Hors ligne : le cache IndexedDB local-first sert les données déjà
+            // vues (et le SW la dernière copie des GET) ; à défaut, dégradation
+            // en liste vide plutôt que de propager l'exception (blazor-error-ui).
+            var cached = await LoadFromLocalAsync();
+            if (cached.Count > 0) return cached;
             return Enumerable.Empty<GtdItem>();
         }
+    }
+
+    // ---- Cache local-first (phase 2) --------------------------------------
+
+    private async Task CacheForCurrentUserAsync(IEnumerable<GtdItem> items)
+    {
+        var userId = _authService.CurrentUserId;
+        if (userId == null) return;
+#if DEMO_MODE
+        // Le compte demo n'a pas de session réelle : pas de cache local.
+        if (userId == DemoUserId) return;
+#endif
+        try { await _local.SaveTasksAsync(userId.Value, items); }
+        catch { /* cache best-effort */ }
+    }
+
+    private async Task<List<GtdItem>> LoadFromLocalAsync()
+    {
+        var userId = _authService.CurrentUserId;
+        if (userId == null) return new List<GtdItem>();
+        try { return await _local.LoadTasksAsync(userId.Value); }
+        catch { return new List<GtdItem>(); }
     }
 
     public async Task<GtdItem?> GetItemAsync(Guid id)
@@ -121,6 +149,18 @@ public class TaskService : ITaskService
 #endif
         item.OwnerId = _authService.CurrentUserId;
         await _supabase.From<GtdItem>().Insert(item);
+        // Cache local-first : on recharge la collection pour refléter l'ajout.
+        await RefreshLocalCacheAsync();
+    }
+
+    private async Task RefreshLocalCacheAsync()
+    {
+        try
+        {
+            var response = await _supabase.From<GtdItem>().Get();
+            await CacheForCurrentUserAsync(response.Models);
+        }
+        catch { /* hors ligne : l'outbox (phase 4) reprendra la main */ }
     }
 
     public async Task UpdateItemAsync(GtdItem item)
@@ -143,6 +183,7 @@ public class TaskService : ITaskService
             .From<GtdItem>()
             .Where(x => x.Id == item.Id)
             .Update(item);
+        await RefreshLocalCacheAsync();
     }
 
     public async Task DeleteItemAsync(Guid id)
@@ -159,5 +200,6 @@ public class TaskService : ITaskService
         }
 #endif
         await _supabase.From<GtdItem>().Where(x => x.Id == id).Delete();
+        await RefreshLocalCacheAsync();
     }
 }
