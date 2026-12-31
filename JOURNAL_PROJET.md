@@ -1,5 +1,18 @@
 # 📓 Journal de progression — PersonalGTD
 
+#### 📌 Backlog strategic — « cloud personnel » : stockage dédié à l'utilisateur en option (2026-12-31 18:54 UTC) — NOTÉ, à planifier
+
+**Demande utilisateur** : intégrer un **réglage permettant à l'utilisateur de basculer de la base Supabase partagée** (celle de l'app, hébergée par le fournisseur de l'app) **vers un stockage cloud qui lui est propre** s'il ne veut plus dépendre du fournisseur de l'app. Objectif : souveraineté des données / anti-lock-in — argument commercial fort pour la vitrine Axe Développement.
+
+**Pistes à analyser avant implémentation** (architect mode) :
+1. **Supabase personnel** : l'utilisateur crée son propre projet Supabase (gratuit) et colle son URL + clé anon dans un écran « Stockage cloud » de l'app → l'app pointe alors sur SON projet. Migration des données : export/import (le SyncEngine + cache IndexedDB donnent déjà la matière). Coût : 0 € pour l'utilisateur, ~15 min de setup guidé.
+2. **Export/import fichier** (JSON/CSV chiffré) : repli sans cloud — l'utilisateur导出 ses données et les réimporte où bon lui semble.
+3. **Auto-hébergement Supabase** (docker) pour les users avancés — hors périmètre MVP mais cohérent avec la piste 1 (même code, URL différente).
+
+**Impact code estimé** : abstraction de la config Supabase (déjà centralisée dans [`SupabaseConfig`](PersonalGTD.Shared/SupabaseConfig.cs)) + écran de réglage + procédure d'export/import. À planifier APRÈS les phases 4–6 du plan en cours (ne pas casser l'échéance du plan validé).
+
+**Décision en attente** : valider la piste avec l'utilisateur (probablement 1 + 2 combinés) avant de coder.
+
 #### 📌 Consigne en attente — accès aux comptes pros Entra (2026-12-31 18:52 UTC)
 
 L'utilisateur souhaite que l'app soit accessible aux **comptes professionnels Microsoft** (Entra ID / organisation), pas seulement aux comptes personnels. Recette officielle Supabase donnée, à faire plus tard par l'utilisateur :
