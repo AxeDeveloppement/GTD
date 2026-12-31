@@ -1,5 +1,15 @@
 # 📓 Journal de progression — PersonalGTD
 
+#### 🔐 OAuth Microsoft : « Error getting user email » persistant — cause probable compte pro sans email + `prompt=select_account` (2026-12-31 18:41 UTC) — ✅ correctif appliqué
+
+**Symptôme** : malgré les scopes `openid email profile`, l'erreur « Error getting user email from external provider » persistait chez l'utilisateur.
+
+**Diagnostic** (issues supabase/auth #1045, #550, #1549) : le scope email seul ne suffit pas si **Microsoft sélectionne en silence un compte déjà connecté** — typiquement un compte professionnel/organisateur dont l'identité Microsoft ne renvoie pas d'adresse email publique. La cause classique confirmée par la communauté : tenant ID collé dans l'URL du provider Supabase, ou compte pro sans email utilisé automatiquement.
+
+**Correctif code** (commit `38e8c4c`) : ajout de `QueryParams = { ["prompt"] = "select_account" }` dans `SignInOptions` → Microsoft affiche **systématiquement le choix du compte** ; l'utilisateur sélectionne son compte personnel (avec email). Vérifié Playwright : URL authorize contient `prompt=select_account` + `scope=openid+openid+email+profile`.
+
+**Si l'erreur persiste malgré le choix d'un compte avec email** : vérifier dans Supabase (Authentication → Providers → Azure) que l'URL/config du provider ne contient **aucun tenant ID** (provider `/common/`), et éventuellement activer l'option « Allow users without an email » (déconseillé : emails NULL en base).
+
 #### 🔐 OAuth Microsoft : chaîne complète débloquée — multitenant + scopes email (2026-12-31 18:35 UTC) — ✅ (validation compte réel en attente)
 
 **Contexte** : l'app était enregistrée comme monocompte (« single tenant ») dans Entra → impossible de se connecter avec un compte Microsoft personnel. Séquence de débogage en 4 erreurs successives :
