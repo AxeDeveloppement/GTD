@@ -1,5 +1,9 @@
 # 📓 Journal de progression — PersonalGTD
 
+#### 🔐 OAuth Microsoft activé côté dashboard — vérifié Playwright (2026-12-31 18:00 UTC) — ✅
+
+L'utilisateur a créé le **client secret** dans Entra (Certificats et secrets → Secrets client), activé le **provider Azure** dans Supabase (Authentication → Providers) et renseigné la liste blanche de redirections. Vérification en conditions réelles (localhost:5215) : clic sur « Se connecter avec Microsoft » → redirection vers `login.microsoftonline.com/common/oauth2/v2.0/authorize` avec le **bon client_id** `aacd5739-541f-4839-830d-0d9f2f5ee3b9`, `redirect_uri` = callback Supabase `jbolffzgbwqystewrxng.supabase.co/auth/v1/callback`, `redirect_to` = l'app, `scope=openid` → **page de connexion Microsoft affichée sans erreur** → le provider est opérationnel. ⚠️ La session complète (code → token → session Supabase → données persistées) reste à valider par l'utilisateur avec son compte réel en phase 6. Rappel : « Azure tenant URL » laissée vide volontairement (comptes personnels Microsoft acceptés aussi).
+
 > Fichier de suivi : objectifs, accomplissements, corrections, lacunes et optimisations.
 > Mis à jour à chaque session.
 
