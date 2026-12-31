@@ -259,7 +259,11 @@ public class AuthService
 
             var options = new SignInOptions
             {
-                RedirectTo = callbackUrl
+                RedirectTo = callbackUrl,
+                // Scopes OpenID + email + profile : sans « email », Microsoft ne
+                // renvoie pas l'adresse dans l'ID token et GoTrue échoue sur
+                // « Error getting user email from external provider ».
+                Scopes = "openid email profile"
             };
             // Provider passé en chaîne : le SDK accepte n'importe quel nom de
             // provider GoTrue (« google », « azure »…). NB : l'enum Provider du
