@@ -2,9 +2,9 @@
 @using PersonalGTD.Shared.Models
 @using PersonalGTD.Shared.Services
 @inject ITaskService TaskService
-
 @inject IProjectService ProjectService
 @inject IContextService ContextService
+@inject Microsoft.JSInterop.IJSRuntime JS
 
 <PageTitle>Boîte de réception - Mon organiseur</PageTitle>
 
@@ -35,36 +35,57 @@
 }
 
 <div class="gtd-container">
-    <div class="add-task-card">
-        <input type="text" class="task-input" placeholder="Qu'y a-t-il à faire ?" @bind="newTaskTitle" @bind:event="oninput" @onkeyup="HandleKeyUp" />
-        
-        <div class="selectors">
-            <select class="context-select" @bind="newContextId">
-                <option value="@Guid.Empty">-- Aucun contexte --</option>
-                @if (contexts != null)
-                {
-                    @foreach (var c in contexts)
-                    {
-                        <option value="@c.Id">@c.Name</option>
-                    }
-                }
-            </select>
-
-            <select class="project-select" @bind="newProjectId">
-                <option value="@Guid.Empty">-- Aucun projet --</option>
-                @if (projects != null)
-                {
-                    @foreach (var p in projects.Where(p => p.Status != GtdStatus.Done && p.Status != GtdStatus.Abandoned))
-                    {
-                        <option value="@p.Id">@p.Name</option>
-                    }
-                }
-            </select>
+    <div class="add-task-card @(captureExpanded ? "" : "collapsed")">
+        <div class="task-input-row">
+            <input type="text" class="task-input" placeholder="Qu'y a-t-il à faire ?" @bind="newTaskTitle" @bind:event="oninput" @onkeyup="HandleKeyUp" />
+            @if (!captureExpanded)
+            {
+                <button class="add-button" @onclick="AddTaskAsync" disabled="@string.IsNullOrWhiteSpace(newTaskTitle)" title="Ajouter la tâche" aria-label="Ajouter la tâche">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                </button>
+            }
         </div>
 
-        <button class="add-button" @onclick="AddTaskAsync" disabled="@string.IsNullOrWhiteSpace(newTaskTitle)">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-        </button>
+        @if (captureExpanded)
+        {
+            <div class="selectors">
+                <select class="context-select" @bind="newContextId">
+                    <option value="@Guid.Empty">-- Aucun contexte --</option>
+                    @if (contexts != null)
+                    {
+                        @foreach (var c in contexts)
+                        {
+                            <option value="@c.Id">@c.Name</option>
+                        }
+                    }
+                </select>
+
+                <select class="project-select" @bind="newProjectId">
+                    <option value="@Guid.Empty">-- Aucun projet --</option>
+                    @if (projects != null)
+                    {
+                        @foreach (var p in projects.Where(p => p.Status != GtdStatus.Done && p.Status != GtdStatus.Abandoned))
+                        {
+                            <option value="@p.Id">@p.Name</option>
+                        }
+                    }
+                </select>
+
+                <button class="add-button" @onclick="AddTaskAsync" disabled="@string.IsNullOrWhiteSpace(newTaskTitle)">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                </button>
+            </div>
+            <button class="capture-toggle" @onclick="ToggleCapture" title="Masquer les options" aria-label="Masquer les options">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>
+            </button>
+        }
+        else
+        {
+            <button class="capture-toggle" @onclick="ToggleCapture" title="Contexte, projet et options" aria-label="Contexte, projet et options">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                <span>Contexte · Projet · Options</span>
+            </button>
+        }
     </div>
 
     <div class="task-list">
@@ -101,6 +122,31 @@
     private List<GtdProject>? projects;
     private List<GtdContext>? contexts;
     private bool showProcessor;
+
+    // Mobile : la capture est repliée par défaut (champ + bouton « + » seulement)
+    // pour ne pas masquer la liste ; les sélecteurs contexte/projet restent
+    // accessibles via la petite flèche. Desktop : inchangé (toujours déplié).
+    private bool captureExpanded = true;
+    private bool isMobile;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            var match = await JS.InvokeAsync<bool>(
+                "matchMedia",
+                new { query = "(max-width: 767px)" });
+            if (match)
+            {
+                isMobile = true;
+                captureExpanded = false;
+            }
+        }
+        catch { /* JS indisponible (SSR/prérendu) : on garde le comportement déplié */ }
+    }
+
+    private void ToggleCapture() => captureExpanded = !captureExpanded;
 
     private List<GtdItem> inboxTasks
     {
@@ -157,6 +203,7 @@
         newTaskTitle = string.Empty;
         newProjectId = Guid.Empty;
         newContextId = Guid.Empty;
+        if (isMobile) captureExpanded = false; // capture rapide : retour à la liste
         await LoadTasksAsync();
     }
 

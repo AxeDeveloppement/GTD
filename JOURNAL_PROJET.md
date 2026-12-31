@@ -1,5 +1,15 @@
 # 📓 Journal de progression — PersonalGTD
 
+#### 📱 Inbox mobile : formulaire de capture repliable pour libérer la liste (2026-12-31 18:06 UTC) — ✅ TERMINÉ
+
+**Problème signalé** : sur mobile (≤ 767 px), le formulaire de création de la page Inbox (champ + 2 sélecteurs empilés + gros bouton pleine largeur) occupait ~350 px et masquait les tâches de la boîte de réception.
+
+**Solution retenue** (la plus ergonomique des options proposées) : carte capture **repliable** — état compact par défaut sur mobile : ligne `champ texte + bouton « + » 48px` + une petite flèche « ▾ Contexte · Projet · Options » qui déplie les sélecteurs ; la flèche « ▴ Masquer les options » les replie. Repli **automatique après ajout** d'une tâche (flux capture rapide). Desktop ≥ 768 px : strictement inchangé (tout déplié, bascule cachée via CSS).
+
+**Implémentation** : `Home.razor` — état `captureExpanded` (défaut `true`) + détection mobile via `IJSRuntime` (`matchMedia "(max-width: 767px)"` dans `OnAfterRenderAsync`, catch silencieux si JS indisponible → comportement déplié) ; classe `.collapsed` posée sur `.add-task-card` ; bouton « + » dupliqué dans `.task-input-row` pour l'état compact ; `AddTaskAsync` replie si `isMobile`. `Home.razor.css` — `.task-input-row`, `.capture-toggle`, règles `.add-task-card.collapsed .selectors { display: none }` en mobile ; `.capture-toggle { display: none }` en desktop. ⚠️ Le sélecteur `.selectors .add-button` cible le bouton du bloc déplié (le bouton dupliqué vit dans `.task-input-row`).
+
+**Vérifié Playwright** (viewport 390×844, purge SW + caches + IndexedDB après rebuild) : carte repliée ~90 px vs ~350 px avant ; les 2 tâches Inbox visibles immédiatement sous la carte ; flèche déplie/replie correctement ; 0 erreur console sur chargement neuf. ⚠️ Gotcha rappelé : après chaque rebuild, purge SW/caches/IndexedDB du navigateur (SRI) + rechargement pour que `OnAfterRenderAsync` re-détecte le viewport.
+
 #### 🔐 OAuth Microsoft activé côté dashboard — vérifié Playwright (2026-12-31 18:00 UTC) — ✅
 
 L'utilisateur a créé le **client secret** dans Entra (Certificats et secrets → Secrets client), activé le **provider Azure** dans Supabase (Authentication → Providers) et renseigné la liste blanche de redirections. Vérification en conditions réelles (localhost:5215) : clic sur « Se connecter avec Microsoft » → redirection vers `login.microsoftonline.com/common/oauth2/v2.0/authorize` avec le **bon client_id** `aacd5739-541f-4839-830d-0d9f2f5ee3b9`, `redirect_uri` = callback Supabase `jbolffzgbwqystewrxng.supabase.co/auth/v1/callback`, `redirect_to` = l'app, `scope=openid` → **page de connexion Microsoft affichée sans erreur** → le provider est opérationnel. ⚠️ La session complète (code → token → session Supabase → données persistées) reste à valider par l'utilisateur avec son compte réel en phase 6. Rappel : « Azure tenant URL » laissée vide volontairement (comptes personnels Microsoft acceptés aussi).

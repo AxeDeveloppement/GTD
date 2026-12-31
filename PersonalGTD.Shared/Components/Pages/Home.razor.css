@@ -189,7 +189,82 @@
         flex-direction: column;
     }
 
-    .add-button {
+    .selectors .add-button {
         width: 100%;
+    }
+}
+
+/* ============================================================
+   Capture mobile repliable : état compact par défaut (champ + « + »)
+   pour ne jamais masquer la liste Inbox. Desktop : inchangé.
+   ============================================================ */
+
+.task-input-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+}
+
+.task-input-row .task-input {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* Bouton « + » compact dans la ligne (mobile replié) */
+.task-input-row .add-button {
+    flex: 0 0 48px;
+    width: 48px;
+    height: 48px;
+}
+
+/* Petite flèche de bascule (déplié : remonter / replié : descendre) */
+.capture-toggle {
+    align-self: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: transparent;
+    border: none;
+    color: var(--lumina-on-surface-muted);
+    font-size: 0.8rem;
+    font-family: var(--lumina-font-body);
+    cursor: pointer;
+    padding: 0.25rem 0.75rem;
+    border-radius: var(--lumina-radius-full);
+    transition: color 0.2s, background 0.2s;
+}
+
+.capture-toggle:hover {
+    color: var(--lumina-on-surface);
+    background: rgba(123, 97, 255, 0.12);
+}
+
+/* Desktop : la capture reste toujours dépliée, la bascule est cachée
+   et le sélecteur d'options garde le bouton pleine largeur d'origine. */
+@media (min-width: 768px) {
+    .capture-toggle {
+        display: none;
+    }
+
+    .add-task-card.collapsed .selectors {
+        display: flex;
+    }
+}
+
+/* Mobile replié : carte compacte — juste la ligne champ + « + » + la flèche */
+@media (max-width: 767px) {
+    .add-task-card {
+        padding: 0.875rem 1rem;
+        gap: 0.5rem;
+    }
+
+    /* État replié : selects masqués (la flèche les fait réapparaître) */
+    .add-task-card.collapsed .selectors {
+        display: none;
+    }
+
+    .add-task-card.collapsed .task-input {
+        padding: 0.625rem 0.875rem;
     }
 }
