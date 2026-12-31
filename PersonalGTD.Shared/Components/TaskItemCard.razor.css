@@ -12,10 +12,11 @@
 .task-card {
     display: flex;
     position: relative;
-    /* Alignement vertical : tout en haut, les actions restent en haut à
-       droite (l'align-items:center centrait les actions au milieu quand
-       les badges wrapaient — « alignement horizontal pas bon ») */
-    align-items: flex-start;
+    /* Alignement vertical CENTRÉ : la liste déroulante de statut (« Inbox »)
+       et les boutons de droite sont alignés sur la même ligne que le titre
+       (avant : flex-start les collait en haut alors que les badges wrapaient
+       en dessous → « défaut d'alignement horizontal » signalé) */
+    align-items: center;
     padding: 1.25rem;
     background: var(--lumina-card);
     backdrop-filter: var(--lumina-glass-blur);
@@ -361,8 +362,23 @@ input[type="date"].badge-select::-webkit-calendar-picker-indicator {
 
 .task-actions {
     display: flex;
+    /* Le bloc d'actions est ancré à droite et ne rétrécit pas : la liste
+       déroulante « Inbox » + boutons restent sur une seule ligne, alignés
+       verticalement au centre de la carte (défaut d'alignement horizontal
+       signalé par l'utilisateur). */
     align-items: center;
+    align-self: stretch;
+    flex-shrink: 0;
     gap: 0.5rem;
+}
+
+.task-actions .status-select {
+    align-self: center;
+}
+
+.task-actions .desc-button,
+.task-actions .delete-button {
+    align-self: center;
 }
 
 .status-select {
@@ -635,6 +651,7 @@ html[data-theme="light"] .delete-button:hover {
     
     .task-actions {
         width: 100%;
+        align-self: auto;
         justify-content: space-between;
     }
 }

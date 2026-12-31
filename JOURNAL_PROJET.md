@@ -42,6 +42,19 @@
 - **csproj v5** : chemins en barres obliques dans `InjectScopedCssMauiAsset` (normalisation Windows).
 - À faire : commit + push → run #43 → lire les annotations via l'API publique.
 
+#### 🃏 Carte tâche : alignement du bloc actions + horizon « Un jour, peut-être » (2026-12-31 00:40 UTC) — ✅ TERMINÉ
+
+**Signalé par l'utilisateur (screenshots)** :
+1. **Défaut d'alignement horizontal** de la liste déroulante « Inbox » et des icônes de droite dans la carte tâche : `.task-card` était en `align-items: flex-start` (actions collées en haut) alors que les badges wrapaient en dessous → désalignement visible dès que la carte avait 2 lignes de badges.
+2. **« Quelquand »** affiché comme horizon : mot inventé, pas français — c'était le label du horizon `someday` (Natural Planning Model de GTD, « Someday/Maybe »).
+
+**Corrections** :
+- `TaskItemCard.razor.css` : `.task-card` repasse en `align-items: center` (actions centrées verticalement, même ligne que le titre), `.task-actions` en `align-self: stretch` + `flex-shrink: 0` (bloc ancré à droite, une seule ligne), `.status-select`/boutons en `align-self: center`. Media query ≤600px : `align-self: auto` pour garder l'empilement vertical mobile.
+- `TaskItemCard.razor` (ligne 67) : option horizon `💭 Quelquand` → `💭 Un jour, peut-être` (cohérent avec le statut GTD « Un jour / Peut-être »).
+- `Sometime.razor` (ligne 83) : label du groupe horizon `Quelquand` → `Un jour, peut-être`.
+
+**Vérifié** Playwright 1280×800 et 390×844 : liste « Inbox » alignée sur la ligne du titre, badges en dessous, plus aucun mot « Quelquand » dans l'app (grep OK).
+
 #### 📱 Correctif affichage mobile — menu jamais masqué + header cohérent (2026-12-31 00:25 UTC) — ✅ TERMINÉ
 - **Signalement utilisateur** : « l'affichage est complètement anarchique depuis le mobile. Le menu est masqué par les éléments de la page lorsqu'il s'ouvre, le design est cassé, c'est inutilisable » (test PWA installé sur téléphone, deploy `90851f4`).
 - **Cause n°1 — z-index inversés** : `.main-wrapper` portait `z-index: 200` en permanent (ajouté pour que les modales passent au-dessus de la sidebar en `z-index: 100`). Sur mobile, la sidebar tiroir (drawer) héritait donc d'un contexte **sous** tout le contenu → menu invisible/maissé. **Fix** : sidebar `z-index: 100 → 950`, overlay `90 → 900` ([`Sidebar.razor.css`](PersonalGTD.Shared/Components/Layout/Sidebar.razor.css)) ; le `z-index: 200` du wrapper est supprimé sur mobile et remplacé par `2000` en media query `≥ 768px` uniquement ([`MainLayout.razor.css`](PersonalGTD.Shared/Components/Layout/MainLayout.razor.css)) → sur desktop les modales (z-index 1000) restent au-dessus de la sidebar fixe, sur mobile la sidebar + overlay passent au-dessus du contenu.
