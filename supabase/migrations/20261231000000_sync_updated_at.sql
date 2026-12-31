@@ -20,7 +20,11 @@ alter table public.projects
 alter table public.contexts
     add column if not exists updated_at timestamptz not null default now();
 
-create or replace function public.set_updated_at()
+-- Fonction de trigger SANS « or replace » ni DROP : l'éditeur Supabase
+-- signale ces motifs comme « destructifs » (faux positif ici, le nom etant
+-- neuf) et le DROP FUNCTION ci-dessous aurait de toute façon effacé la
+-- fonction existante. Création simple : suffit à cette première application.
+create function public.set_updated_at()
 returns trigger
 language plpgsql
 as $$
@@ -30,17 +34,14 @@ begin
 end;
 $$;
 
-drop trigger if exists tasks_set_updated_at on public.tasks;
 create trigger tasks_set_updated_at
     before update on public.tasks
     for each row execute function public.set_updated_at();
 
-drop trigger if exists projects_set_updated_at on public.projects;
 create trigger projects_set_updated_at
     before update on public.projects
     for each row execute function public.set_updated_at();
 
-drop trigger if exists contexts_set_updated_at on public.contexts;
 create trigger contexts_set_updated_at
     before update on public.contexts
     for each row execute function public.set_updated_at();
