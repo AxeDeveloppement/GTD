@@ -8,12 +8,14 @@ public class ContextService : IContextService
     private readonly Client _supabase;
     private readonly AuthService _authService;
     private readonly LocalGtdRepository _local;
+    private readonly SyncEngine _sync;
 
-    public ContextService(Client supabase, AuthService authService, LocalGtdRepository local)
+    public ContextService(Client supabase, AuthService authService, LocalGtdRepository local, SyncEngine sync)
     {
         _supabase = supabase;
         _authService = authService;
         _local = local;
+        _sync = sync;
     }
 
     // La protection des données est désormais assurée par la RLS Supabase
@@ -23,26 +25,27 @@ public class ContextService : IContextService
     public async Task<List<GtdContext>> GetContextsAsync()
     {
         if (_authService.CurrentUserId == null) return new List<GtdContext>();
-        try
+#if DEMO_MODE
+        // Démo : lecture directe de la base (politique RLS dédiée au jeu de
+        // données fictif), SANS passage par SyncEngine ni cache local — les
+        // données démo ne sont jamais persistées (règle « Essayez sans compte »).
+        if (_authService.CurrentUserId == TaskService.DemoUserId)
         {
-            var response = await _supabase.From<GtdContext>().Get();
-            // Lecture réseau réussie → on alimente le cache local-first (phase 2).
-            try { await _local.SaveContextsAsync(_authService.CurrentUserId.Value, response.Models); }
-            catch { }
-            return response.Models;
-        }
-        catch (Exception)
-        {
-            // Hors ligne : cache IndexedDB local-first (phase 2), puis SW ;
-            // à défaut, liste vide plutôt que de propager l'exception.
             try
             {
-                var cached = await _local.LoadContextsAsync(_authService.CurrentUserId.Value);
-                if (cached.Count > 0) return cached;
+                var response = await _supabase.From<GtdContext>().Get();
+                return response.Models.Where(c => c.OwnerId == TaskService.DemoUserId).ToList();
             }
-            catch { }
-            return new List<GtdContext>();
+            catch
+            {
+                return new List<GtdContext>();
+            }
         }
+#endif
+        // SyncEngine (phase 3) : sync incrémentale par updated_at quand la
+        // migration est appliquée, cache IndexedDB comme source de vérité
+        // hors ligne (écritures locales fusionnées, last-write-wins).
+        return await _sync.GetContextsAsync();
     }
 
     public async Task<GtdContext?> GetContextAsync(Guid id)

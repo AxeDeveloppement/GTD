@@ -17,4 +17,9 @@ public class GtdContext : BaseModel
 
     [Column("owner_id")]
     public Guid? OwnerId { get; set; }
+
+    // Timestamp de dernière modification (PostgREST, migration
+    // 20261231000000_sync_updated_at.sql) : curseur de la sync incrémentale.
+    [Column("updated_at")]
+    public DateTime UpdatedAt { get; set; }
 }

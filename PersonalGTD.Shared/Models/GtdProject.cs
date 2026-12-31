@@ -27,4 +27,9 @@ public class GtdProject : BaseModel
 
     [Column("status")]
     public GtdStatus Status { get; set; } = GtdStatus.NextAction;
+
+    // Timestamp de dernière modification (PostgREST, migration
+    // 20261231000000_sync_updated_at.sql) : curseur de la sync incrémentale.
+    [Column("updated_at")]
+    public DateTime UpdatedAt { get; set; }
 }

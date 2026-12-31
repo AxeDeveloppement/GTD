@@ -21,8 +21,10 @@
    volée accumule les .wasm à la 1re visite en ligne.
    Versionnage : incrémenter CACHE_VERSION pour purger l'ancien cache.
    ============================================================ */
-/* v4 : lecture-cache des données Supabase + cache-first des assets. */
-const CACHE_VERSION = 'gtd-pwa-v4';
+/* v5 : même stratégie (lecture-cache Supabase + cache-first des assets) ;
+   incrémentation du cache après le rebuild phase 3 pour purger les .wasm
+   périmés (leurs empreintes SRI changent à chaque build). */
+const CACHE_VERSION = 'gtd-pwa-v5';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;

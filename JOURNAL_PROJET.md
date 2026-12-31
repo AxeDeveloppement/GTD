@@ -42,6 +42,24 @@
 - **csproj v5** : chemins en barres obliques dans `InjectScopedCssMauiAsset` (normalisation Windows).
 - À faire : commit + push → run #43 → lire les annotations via l'API publique.
 
+#### 🔄 Phase 3 — SyncEngine incrémental : curseur `updated_at` + merge last-write-wins + tombstones hors ligne (2026-12-31 17:37 UTC) — ✅ TERMINÉ (code)
+
+**Demande validée** : même plan 6 phases (option 1). Cette entrée couvre la **Phase 3** — la sync cache IndexedDB ↔ Supabase pour les utilisateurs réels.
+
+**`SyncEngine.cs`** (`PersonalGTD.Shared/Services/`) : une méthode par collection (`GetTasksAsync`/`GetProjectsAsync`/`GetContextsAsync`) avec la même politique : ① curseur `lastSync` lu dans la méta IndexedDB (`{ns}|__meta__`) ; ② curseur présent → GET incrémental `updated_at > lastSync` (filtre `OwnerId` en plus de la RLS) ; sinon chargement complet ; ③ fusion `MergeLastWriteWins` avec le cache local (même `Id` → l'horodatage `UpdatedAt` le plus récent gagne, à égalité le réseau gagne) ; ④ bulk-save du résultat fusionné + mémorisation du curseur `DateTime.UtcNow` ; ⑤ **catch global → le cache IndexedDB EST la source de vérité** (hors ligne ou migration non appliquée → dégradation propre, jamais de liste vide écrasante). Les tâches marquées `IsDeleted` sont exclues du retour (le DELETE réel sera rejoué par l'outbox, phase 4).
+
+**Modèles** : `GtdProject`/`GtdContext` gagnent `[Column("updated_at")] UpdatedAt` (comme `GtdItem`). ⚠️ `GtdItem.IsDeleted` porte `[JsonIgnore]` qui résout vers **Newtonsoft** (using du fichier) → jamais envoyé à PostgREST, mais **persisté** par System.Text.Json dans le cache LocalStore (indispensable aux tombstones).
+
+**Migration `supabase/migrations/20261231000000_sync_updated_at.sql`** : colonnes `updated_at` (default now()) + fonction trigger `set_updated_at()` + 3 triggers `BEFORE UPDATE` (tasks/projects/contexts). **⚠️ ACTION UTILISATEUR REQUISE** : exécuter cette migration dans le SQL Editor Supabase — sans elle, les GET filtrés `updated_at` échouent et l'app retombe sur le chargement complet + cache (dégradation documentée, pas de régression).
+
+**DI** : `SyncEngine` scoping dans `Program.cs` (Web) + `MauiProgram.cs` (Android). `TaskService.GetItemsAsync` : branche démo conservée (GET direct + overlay mémoire, jamais de sync), utilisateur réel → `_sync.GetTasksAsync()`. `DeleteItemAsync` utilisateur réel : DELETE réseau OK → `RemoveTaskAsync` ; échec → `MarkTaskDeletedAsync` (tombstone dans le cache). Ancien `TaskService.LoadFromLocalAsync` supprimé (devient inutile, vérifié par grep).
+
+**Gotchas corrigés pendant la phase** : ① types anonymes interdits avec noms de propriétés calculés (`new { [key] = v }` → CS0746) → classe nommée `SyncMeta { LastSync }` (compatible STJ) ; ② `DateTime.Kind` : le JSON IndexedDB peut perdre `Utc` → normalisation `ToUniversalTime()` avant la comparaison du curseur ; ③ SRI : rebuild → empreintes .wasm/.pdb changées → bump `CACHE_VERSION` sw.js `gtd-pwa-v4` → `gtd-pwa-v5` + purge des caches navigateur (procédure de dev à connaître).
+
+**Anomalie démo diagnostiquée + corrigée** : `ProjectService`/`ContextService` passaient le compte demo par SyncEngine → écritures `__meta__` sous les namespaces démo (contraire à la règle « données démo non persistées »). Correction : garde `#if DEMO_MODE` dans les 3 méthodes du SyncEngine (retour vide si `DemoUserId`) + branches de lecture directe de la base (GET filtré `OwnerId == DemoUserId`) dans `ProjectService.GetProjectsAsync`/`ContextService.GetContextsAsync` — la démo reste lisible (RLS dédiée) sans jamais toucher IndexedDB.
+
+**Vérifié Playwright** (localhost:5215, après purge SW + caches + IndexedDB) : chargement démo propre, **0 erreur console**, session démo auto-restaurée, GET Supabase 200, `gtd_local` strictement vide après chargement démo (l'ancien `__meta__` projet/contexte a disparu → garde effective). ⚠️ Risque connu à lever en phase 6 : le `WhereExpressionVisitor` du SDK supabase netstandard peut échouer sur les variables capturées de la clause `Where` (précédent `DemoUserId`) → le catch retombe alors sur le cache, à valider avec un compte réel connecté.
+
 #### 💾 Phase 2 — Local-first : cache IndexedDB `gtd_local` + repository par utilisateur (2026-12-31 17:18 UTC) — ✅ TERMINÉ (code)
 
 **Demande validée** : architecture « option 1 » — Supabase partagé (RLS owner_id) + IndexedDB comme source instantanée + sync incrémentale + outbox. Cette entrée couvre la **Phase 2** (la Phase 1Auth Google/Microsoft est détaillée ci-dessous).

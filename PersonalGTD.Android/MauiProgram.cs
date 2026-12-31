@@ -30,6 +30,9 @@ public static class MauiProgram
 		builder.Services.AddScoped<LocalStore>();
 		builder.Services.AddScoped<LocalGtdRepository>();
 
+		// Sync incrémentale (phase 3) : curseur updated_at + merge last-write-wins.
+		builder.Services.AddScoped<SyncEngine>();
+
 		builder.Services.AddScoped<ITaskService, TaskService>();
 		builder.Services.AddScoped<IProjectService, ProjectService>();
 		builder.Services.AddScoped<IContextService, ContextService>();

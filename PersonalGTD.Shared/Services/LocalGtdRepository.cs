@@ -50,6 +50,31 @@ public class LocalGtdRepository
         await _store.ClearNamespaceAsync($"contexts:{userId}");
     }
 
+    // ---- Opérations unitaires (phase 3 : SyncEngine + suppressions hors ligne)
+
+    /// <summary>Retire une tâche du cache après un DELETE réseau réussi.</summary>
+    public Task RemoveTaskAsync(Guid userId, Guid taskId) =>
+        _store.RemoveAsync($"tasks:{userId}", taskId);
+
+    /// <summary>
+    /// Marque une tâche supprimée HORS LIGNE dans le cache (marqueur IsDeleted,
+    /// jamais effacée) : exclue de l'affichage, son DELETE réel sera rejoué par
+    /// l'outbox (phase 4). Si la ligne est absente du cache, on la crée (coquille)
+    /// pour que la file de replay ait une cible.
+    /// </summary>
+    public async Task MarkTaskDeletedAsync(Guid userId, Guid taskId)
+    {
+        var ns = $"tasks:{userId}";
+        var items = await _store.GetAllAsync<GtdItem>(ns);
+        var item = items.FirstOrDefault(t => t.Id == taskId);
+        if (item is null)
+        {
+            item = new GtdItem { Id = taskId, OwnerId = userId };
+        }
+        item.IsDeleted = true;
+        await _store.SaveAsync(ns, item);
+    }
+
     private async Task SaveCollectionAsync<T>(string collection, Guid userId, IEnumerable<T> items)
     {
         var ns = LocalStore.UserNamespace(collection, userId);

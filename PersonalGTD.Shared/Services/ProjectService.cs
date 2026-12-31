@@ -8,12 +8,14 @@ public class ProjectService : IProjectService
     private readonly Client _supabase;
     private readonly AuthService _authService;
     private readonly LocalGtdRepository _local;
+    private readonly SyncEngine _sync;
 
-    public ProjectService(Client supabase, AuthService authService, LocalGtdRepository local)
+    public ProjectService(Client supabase, AuthService authService, LocalGtdRepository local, SyncEngine sync)
     {
         _supabase = supabase;
         _authService = authService;
         _local = local;
+        _sync = sync;
     }
 
     // La protection des données est désormais assurée par la RLS Supabase
@@ -23,27 +25,27 @@ public class ProjectService : IProjectService
     public async Task<List<GtdProject>> GetProjectsAsync()
     {
         if (_authService.CurrentUserId == null) return new List<GtdProject>();
-        try
+#if DEMO_MODE
+        // Démo : lecture directe de la base (politique RLS dedicated au jeu de
+        // données fictif), SANS passage par SyncEngine ni cache local — les
+        // données démo ne sont jamais persistées (règle « Essayez sans compte »).
+        if (_authService.CurrentUserId == TaskService.DemoUserId)
         {
-            var response = await _supabase.From<GtdProject>().Get();
-            // Lecture réseau réussie → on alimente le cache local-first (phase 2).
-            try { await _local.SaveProjectsAsync(_authService.CurrentUserId.Value, response.Models); }
-            catch { }
-            return response.Models;
-        }
-        catch (Exception)
-        {
-            // Hors ligne : le cache IndexedDB local-first (phase 2) puis le Service
-            // Worker (dernière copie des GET) ; à défaut, liste vide plutôt que
-            // de propager l'exception (blazor-error-ui).
             try
             {
-                var cached = await _local.LoadProjectsAsync(_authService.CurrentUserId.Value);
-                if (cached.Count > 0) return cached;
+                var response = await _supabase.From<GtdProject>().Get();
+                return response.Models.Where(p => p.OwnerId == TaskService.DemoUserId).ToList();
             }
-            catch { }
-            return new List<GtdProject>();
+            catch
+            {
+                return new List<GtdProject>();
+            }
         }
+#endif
+        // SyncEngine (phase 3) : sync incrémentale par updated_at quand la
+        // migration est appliquée, cache IndexedDB comme source de vérité
+        // hors ligne (écritures locales fusionnées, last-write-wins).
+        return await _sync.GetProjectsAsync();
     }
 
     public async Task<GtdProject?> GetProjectAsync(Guid id)

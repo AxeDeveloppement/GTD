@@ -8,12 +8,14 @@ public class TaskService : ITaskService
     private readonly Client _supabase;
     private readonly AuthService _authService;
     private readonly LocalGtdRepository _local;
+    private readonly SyncEngine _sync;
 
-    public TaskService(Client supabase, AuthService authService, LocalGtdRepository local)
+    public TaskService(Client supabase, AuthService authService, LocalGtdRepository local, SyncEngine sync)
     {
         _supabase = supabase;
         _authService = authService;
         _local = local;
+        _sync = sync;
     }
 
     // La protection des données est désormais assurée par la RLS Supabase
@@ -72,36 +74,32 @@ public class TaskService : ITaskService
     public async Task<IEnumerable<GtdItem>> GetItemsAsync()
     {
         if (_authService.CurrentUserId == null) return Enumerable.Empty<GtdItem>();
-        // Pas de filtre Where côté client : la RLS (politique owner_id = auth.uid(),
-        // plus les politiques *_demo_read pour le compte démo sans JWT) renvoie
-        // déjà uniquement les lignes autorisées pour l'utilisateur courant.
-        // Le visiteur lambda du WhereExpressionVisitor ne sait pas convertir
-        // une constante capturée (DemoUserId) en expression.
-        try
-        {
-            var response = await _supabase.From<GtdItem>().Get();
-            // Lecture réseau réussie → on alimente le cache local-first (phase 2).
-            await CacheForCurrentUserAsync(response.Models);
+
 #if DEMO_MODE
-            if (_authService.CurrentUserId == DemoUserId)
+        // Démo : overlay mémoire fusionné avec la base (comportement phase 2),
+        // sans sync ni cache local.
+        if (_authService.CurrentUserId == DemoUserId)
+        {
+            try
             {
+                var response = await _supabase.From<GtdItem>().Get();
                 return MergeDemo(response.Models
                     .Where(t => t.OwnerId == DemoUserId)
                     .OrderByDescending(t => t.CreatedAt)
                     .ToList());
             }
+            catch
+            {
+                return MergeDemo(Enumerable.Empty<GtdItem>());
+            }
+        }
 #endif
-            return response.Models;
-        }
-        catch (Exception)
-        {
-            // Hors ligne : le cache IndexedDB local-first sert les données déjà
-            // vues (et le SW la dernière copie des GET) ; à défaut, dégradation
-            // en liste vide plutôt que de propager l'exception (blazor-error-ui).
-            var cached = await LoadFromLocalAsync();
-            if (cached.Count > 0) return cached;
-            return Enumerable.Empty<GtdItem>();
-        }
+
+        // Utilisateur réel : SyncEngine (phase 3) — sync incrémentale par
+        // updated_at quand la migration est appliquée, cache IndexedDB comme
+        // source de vérité hors ligne (écritures locales fusionnées, LWW).
+        var items = await _sync.GetTasksAsync();
+        return items;
     }
 
     // ---- Cache local-first (phase 2) --------------------------------------
@@ -116,14 +114,6 @@ public class TaskService : ITaskService
 #endif
         try { await _local.SaveTasksAsync(userId.Value, items); }
         catch { /* cache best-effort */ }
-    }
-
-    private async Task<List<GtdItem>> LoadFromLocalAsync()
-    {
-        var userId = _authService.CurrentUserId;
-        if (userId == null) return new List<GtdItem>();
-        try { return await _local.LoadTasksAsync(userId.Value); }
-        catch { return new List<GtdItem>(); }
     }
 
     public async Task<GtdItem?> GetItemAsync(Guid id)
@@ -186,6 +176,11 @@ public class TaskService : ITaskService
         await RefreshLocalCacheAsync();
     }
 
+    /// <summary>
+    /// Suppression (phase 3) : en ligne, DELETE Supabase puis purge du cache ;
+    /// hors ligne, la ligne est marquée IsDeleted dans le cache IndexedDB
+    /// (exclue de l'affichage) — le DELETE réel sera rejoué par l'outbox (phase 4).
+    /// </summary>
     public async Task DeleteItemAsync(Guid id)
     {
         if (_authService.CurrentUserId == null) return;
@@ -199,7 +194,17 @@ public class TaskService : ITaskService
             return;
         }
 #endif
-        await _supabase.From<GtdItem>().Where(x => x.Id == id).Delete();
-        await RefreshLocalCacheAsync();
+        var userId = _authService.CurrentUserId.Value;
+        try
+        {
+            await _supabase.From<GtdItem>().Where(x => x.Id == id).Delete();
+            await _local.RemoveTaskAsync(userId, id);
+        }
+        catch
+        {
+            // Hors ligne : suppression locale immédiate (marqueur IsDeleted dans
+            // le cache), le DELETE réel sera rejoué par l'outbox (phase 4).
+            await _local.MarkTaskDeletedAsync(userId, id);
+        }
     }
 }

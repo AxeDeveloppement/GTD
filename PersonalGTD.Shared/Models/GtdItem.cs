@@ -48,4 +48,19 @@ public class GtdItem : BaseModel
 
     [Column("owner_id")]
     public Guid? OwnerId { get; set; }
+
+    // Timestamp de dernière modification (PostgREST, alimenté par le trigger SQL
+    // de la migration 20261231000000_sync_updated_at.sql). Sert de curseur à la
+    // sync incrémentale (phase 3) et au merge last-write-wins.
+    [Column("updated_at")]
+    public DateTime UpdatedAt { get; set; }
+
+    // Marqueur de suppression locale (hors ligne, phase 3) : la ligne reste dans
+    // le cache IndexedDB mais est exclue de l'affichage ; le DELETE réel est
+    // rejoué quand le réseau revient (outbox, phase 4).
+    // [JsonIgnore] résout vers Newtonsoft (using du fichier) → la propriété n'est
+    // JAMAIS envoyée à Supabase (PostgREST), tout en étant bien persistée par
+    // System.Text.Json (cache LocalStore), indispensable au marquage hors ligne.
+    [JsonIgnore]
+    public bool IsDeleted { get; set; }
 }
