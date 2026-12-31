@@ -1,5 +1,18 @@
 # 📓 Journal de progression — PersonalGTD
 
+#### 🔐 OAuth Microsoft : chaîne complète débloquée — multitenant + scopes email (2026-12-31 18:35 UTC) — ✅ (validation compte réel en attente)
+
+**Contexte** : l'app était enregistrée comme monocompte (« single tenant ») dans Entra → impossible de se connecter avec un compte Microsoft personnel. Séquence de débogage en 4 erreurs successives :
+
+1. **`Property api.requestedAccessTokenVersion is invalid`** lors du passage multitenant : le champ n'existe qu'après avoir défini l'audience. Correctif via l'éditeur de manifeste : `"signInAudience": "AzureADandPersonalMicrosoftAccount"` + `"api": { "requestedAccessTokenVersion": 2 }` dans un seul et même enregistrement. ⚠️ Contrainte Entra : audience « + comptes personnels » limitée à **2 secrets client / certificats** au maximum.
+2. **AADSTS50011** (redirect URI non reconnue) : l'édition du manifeste avait fait disparaître la config des redirections. Correctif : Gérer → Plateformes → **Application à page unique (SPA)** → ré-ajouter `https://jbolffzgbwqystewrxng.supabase.co/auth/v1/callback` (sans slash final) à côté de `https://axedeveloppement.github.io/GTD/` et `http://localhost:5215/`.
+3. **AADSTS9002325** (« PKCE is required for cross-origin authorization code redemption ») : GoTrue échange le code d'autorisation côté serveur (cross-origin vs localhost) et Microsoft l'exige. L'utilisateur ne trouvait **aucune option PKCE/flowType** dans le dashboard Supabase (le SDK GoTrue v6 ne l'expose pas encore dans l'UI). **Contournement appliqué** : ajout d'une plateforme **Web** dans Entra (avec `http://localhost:5215/` + le callback Supabase) et d'un **secret client** renseigné dans le provider Azure de Supabase → l'erreur a changé (la chaîne passe au stade suivant).
+4. **`Error getting user email from external provider`** : la requête authorize ne contenait que `scope=openid` → Microsoft ne renvoie pas l'adresse dans l'ID token → GoTrue échoue. **Fix code** (`AuthService.GetOAuthSignInUrl`, commit **6f955e5**) : `SignInOptions { RedirectTo = callbackUrl, Scopes = "openid email profile" }`. Les permissions déléguées Entra (User.Read, openid, email, profile) étaient déjà présentes.
+
+**Vérifié Playwright** : clic sur « Se connecter avec Microsoft » → URL authorize contenant `scope=openid+openid+email+profile` (le `openid` en double est ajouté par Supabase GoTrue lui-même — harmless selon la spec OAuth) → page de connexion Microsoft affichée. Build : 0 erreur. Serveur de dev relancé avec le binaire corrigé.
+
+**Reste à valider** : login bout-en-bout avec un compte Microsoft réel (code → token → session Supabase → données persistées) — phase 6. Et confirmation que la migration SQL `20261231000000_sync_updated_at.sql` a bien été exécutée côté Supabase.
+
 #### 📱 Inbox mobile : formulaire de capture repliable pour libérer la liste (2026-12-31 18:06 UTC) — ✅ TERMINÉ
 
 **Problème signalé** : sur mobile (≤ 767 px), le formulaire de création de la page Inbox (champ + 2 sélecteurs empilés + gros bouton pleine largeur) occupait ~350 px et masquait les tâches de la boîte de réception.
