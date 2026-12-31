@@ -42,6 +42,19 @@
 - **csproj v5** : chemins en barres obliques dans `InjectScopedCssMauiAsset` (normalisation Windows).
 - À faire : commit + push → run #43 → lire les annotations via l'API publique.
 
+#### 🎨 Titres des tâches et des projets : présentation raffinée (2026-12-31 01:25 UTC) — ✅ TERMINÉ
+
+**Signalé par l'utilisateur** : « Je trouve les titres des tâches et des projets mal présentés. Ce n'est pas classe ni joli ».
+
+**Diagnostic** (screens `titles_*_before.png`) : titre de tâche = texte plat souligné violet au survol (look daté) ; titre de projet = violet criard systématique (`--lumina-primary`, 700, tout en `!important`) alors que le titre de page utilise un dégradé — incohérence hiérarchique.
+
+**Corrections** :
+- `TaskItemCard.razor.css` — `.task-title` : 1.08rem / 650 / -0.012em, line-height 1.4 ; survol éditorial = liseré violet à gauche (`border-left` 2px) + léger `translateX(2px)` au lieu du soulignement.
+- `app.css` — `.project-title` : dégradé premium `--lumina-text-gradient` + `background-clip: text` (cohérent avec `.page-title`), 1.15rem / 650 ; survol = `filter: brightness(1.15) saturate(1.1)` via `.card:hover`.
+- `theme-light.css` — miroir clair : `.task-title` 650/-0.012em survol `#4f31c7` ; `.card:hover .project-title` brightness calibré pour fond clair (le gradient clair `#4f31c7 → #8a2fd0` est déjà défini par le thème).
+
+**Vérifié** Playwright : thème sombre + clair, desktop 1280×800 + mobile 390×844, pages Inbox et Projets — computed styles confirmés (650, gradient text-fill transparent, border-left 2px). Screens `titles_*_after.png` / `*_dark_after.png` / `*_mobile_after.png`.
+
 #### 🗑️ Suppression du concept « Horizon » + durée explicite avec unités (2026-12-31 01:07 UTC) — ✅ TERMINÉ
 
 **Signalé par l'utilisateur** : « cette semaine, Cette année, horizon etc tout en ayant le calendrier plus loin qui peut dire tout l'opposé. Ce n'est pas cohérent cette organisation. Et d'ailleurs horizon, c'est quoi ? » — le concept GTD « Horizon » (Natural Planning Model) était jugé incohérent avec l'agenda. + « Il y a aussi un pb avec la notion de durée. Ce n'est pas explicite. L'utilisateur voit 60 mais ne sait pas à quoi ça correspond ».

@@ -807,11 +807,23 @@ html[data-theme="light"] .task-card::before {
     background: linear-gradient(90deg, transparent, rgba(79, 49, 199, 0.18), transparent);
 }
 
-/* Titres : hiérarchie renforcée (miroir du polish foncé 600/-0.01em) */
+/* Titres : hiérarchie renforcée (miroir du polish foncé 650/-0.012em) */
 html[data-theme="light"] .task-title {
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    font-weight: 650;
+    letter-spacing: -0.012em;
     color: #14122a;
+}
+
+html[data-theme="light"] .task-title:hover {
+    color: #4f31c7;
+    border-left-color: rgba(79, 49, 199, 0.55);
+}
+
+/* Titre de projet en clair : le gradient sombre (--lumina-text-gradient)
+   est déjà défini pour ce thème — rien à changer pour la couleur ;
+   seul le survol est calibré pour le fond clair. */
+html[data-theme="light"] .card:hover .project-title {
+    filter: brightness(1.05) saturate(1.15);
 }
 
 /* Sélecteur statut : fond blanc franc + bordure plus marquée (contraste) */

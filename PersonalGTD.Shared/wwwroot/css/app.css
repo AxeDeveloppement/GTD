@@ -1638,18 +1638,30 @@ code {
     transform: rotate(5deg) scale(1.15);
 }
 
+/* Titre de projet : sobre et premium — couleur surface + accent gradient
+   révélé au survol de la carte (au lieu du violet criard systématique). */
 .project-title {
     margin: 0 !important;
-    font-size: 1.1rem !important;
-    font-weight: 700 !important;
-    color: var(--lumina-primary) !important;
+    font-size: 1.15rem !important;
+    font-weight: 650 !important;
+    color: var(--lumina-on-surface) !important;
     font-family: var(--lumina-font-heading) !important;
-    letter-spacing: -0.01em !important;
+    letter-spacing: -0.012em !important;
+    line-height: 1.35 !important;
     cursor: default !important;
     flex: 1 1 auto !important;
     min-width: 0 !important;
     overflow-wrap: anywhere !important;
     word-break: break-word !important;
+    background: var(--lumina-text-gradient) !important;
+    -webkit-background-clip: text !important;
+    background-clip: text !important;
+    -webkit-text-fill-color: transparent !important;
+    transition: filter 0.25s ease !important;
+}
+
+.card:hover .project-title {
+    filter: brightness(1.15) saturate(1.1);
 }
 
 .description {
