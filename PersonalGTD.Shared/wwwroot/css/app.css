@@ -2138,3 +2138,38 @@ code {
 .fab-container { bottom: calc(2rem + env(safe-area-inset-bottom, 0px)); }
 @media (max-width: 1024px) { .fab-container { bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px)); } }
 @media (max-width: 480px) { .fab-container { bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); } }
+
+/* ═══ Bannière « hors ligne » (MainLayout) ═══
+   Affichée quand navigator.onLine = false : les données presentees
+   proviennent du cache Service Worker (« en date »), ecritures indispo. */
+.offline-banner {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: #fbbf24;
+    background: rgba(120, 53, 15, 0.92);
+    border-bottom: 1px solid rgba(251, 191, 36, 0.35);
+    backdrop-filter: blur(6px);
+    animation: fadeIn 0.3s ease;
+}
+
+.offline-banner svg {
+    flex-shrink: 0;
+}
+
+/* Thème clair : variante ambre plus claire sur fond crème. */
+[data-theme="light"] .offline-banner {
+    color: #92400e;
+    background: rgba(254, 243, 199, 0.95);
+    border-bottom-color: rgba(146, 64, 14, 0.25);
+}

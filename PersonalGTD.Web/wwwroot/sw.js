@@ -5,24 +5,56 @@
      cache (« app shell »). En cas de coupure réseau, on sert la
      dernière page visitée ; Blazor WASM prend le relais côté SPA.
    - Ressources statiques (_framework, css, js, icônes) :
-     stale-while-revalidate → instantané au 2e chargement,
-     rafraîchi en arrière-plan.
-   - JAMAIS mis en cache : appels Supabase (supabase.co) et le
-     flux OAuth (access_token) — données live obligatoires.
+     cache-first + revalidation en arrière-plan. La couverture
+     hors-ligne complète exige AU MOINS une visite en ligne
+     après installation (les .wasm sont capturés à la volée).
+   - v4 : LECTURES SUPABASE CONSULTATIVES MISES EN CACHE
+     (« offline data »). Les appels REST GET (tables tasks/projects/
+     contexts/review_state) sont capturés à la volée ; en cas de
+     coupure réseau, le SW sert la dernière copie connue au lieu
+     d'une erreur (l'app affiche alors des données « en date »).
+     Les ÉCRITURES (POST/PATCH/DELETE) et les requêtes d'authentification
+     ne sont JAMAIS mises en cache.
+   Note .NET 10 : il n'existe plus de blazor.boot.json (le runtime
+   Blazor résout ses ressources sans manifeste) — on pré-cache donc
+   les cibles fixes connues (loader + données ICU) et la capture à la
+   volée accumule les .wasm à la 1re visite en ligne.
    Versionnage : incrémenter CACHE_VERSION pour purger l'ancien cache.
    ============================================================ */
-/* v2 : purge des caches périmés (CSS qui cassait l'affichage mobile :
-   sidebar masquée par le contenu, titre du header en absolu). */
-const CACHE_VERSION = 'gtd-pwa-v2';
+/* v4 : lecture-cache des données Supabase + cache-first des assets. */
+const CACHE_VERSION = 'gtd-pwa-v4';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
+const DATA_CACHE = `${CACHE_VERSION}-data`;
 const PRECACHE = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+/* Cibles fixes du runtime Blazor (noms stables entre les builds). */
+const BOOT_LOADER = '_framework/blazor.webassembly.js';
+const ICU_NO_CJK = '_framework/icudt_no_CJK.dat';
+const ICU_EFIGS = '_framework/icudt_EFIGS.dat';
+/* Supabase : tout passe par supabase.co (prod + instance locale via hostnames). */
+const SUPABASE_HOST = 'supabase.co';
+
+/* Pré-cache minimal à l'install : le loader + les données ICU, en tolérant
+   les 404 (addAll est atomique : un seul échec ferait tomber tout l'install).
+   Les .wasm de l'app seront capturés par stale-while-revalidate. */
+async function precacheRuntimeCore() {
+    const base = new URL('./', self.location).href;
+    const urls = [base + BOOT_LOADER, base + ICU_NO_CJK, base + ICU_EFIGS];
+    const cache = await caches.open(ASSET_CACHE);
+    await Promise.all(urls.map((u) =>
+        fetch(u).then(
+            (res) => { if (res && res.status === 200) cache.put(u, res); },
+            () => null
+        )
+    ));
+}
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
-        caches.open(SHELL_CACHE)
-            .then((cache) => cache.addAll(PRECACHE))
-            .then(() => self.skipWaiting())
+        Promise.all([
+            caches.open(SHELL_CACHE).then((cache) => cache.addAll(PRECACHE)),
+            precacheRuntimeCore()
+        ]).then(() => self.skipWaiting())
     );
 });
 
@@ -38,17 +70,54 @@ self.addEventListener('activate', (event) => {
     );
 });
 
+/* Appels API Supabase : GET consultatif uniquement (jamais auth,
+   jamais les écritures). On renvoie toujours le réseau en priorité ;
+   en cas d'échec réseau on sert le cache, et on capture chaque réponse
+   réussie pour les prochaines coupures. */
+function isSupabaseDataGet(req, url) {
+    if (req.method !== 'GET') return false;
+    if (!url.hostname.endsWith(SUPABASE_HOST)) return false;
+    // Exclusions : authentification et routes non-table (données sensibles/instables).
+    if (url.pathname.includes('/auth/')) return false;
+    // N'intercepter que les requêtes REST de tables (PostgREST) : /rest/v1/<table>…
+    if (!url.pathname.startsWith('/rest/v1/')) return false;
+    return true;
+}
+
 self.addEventListener('fetch', (event) => {
     const req = event.request;
-    if (req.method !== 'GET') return;
+    if (req.method !== 'GET' && req.method !== 'HEAD') return;
 
     const url = new URL(req.url);
 
-    // Exclusions absolues : OAuth/token et API live — jamais cachées.
-    if (req.url.includes('access_token=') ||
-        req.url.includes('supabase.co') ||
-        req.url.includes('localhost:54321')) {
-        return; // réseau direct, pas d'interception
+    // Flux OAuth : jamais intercepté (tokens).
+    if (req.url.includes('access_token=')) return;
+
+    // API Supabase : network-first + capture des GET consultatifs.
+    if (url.hostname.endsWith(SUPABASE_HOST)) {
+        if (!isSupabaseDataGet(req, url)) return; // réseau direct (auth, POST, PATCH, DELETE…)
+        event.respondWith(
+            fetch(req)
+                .then(async (res) => {
+                    if (res && res.ok) {
+                        const copy = res.clone();
+                        caches.open(DATA_CACHE).then((c) => c.put(req, copy)).catch(() => {});
+                    }
+                    return res;
+                })
+                .catch(async () => {
+                    // Réseau KO → dernière copie connue (réponse « en date »).
+                    const hit = await caches.match(req);
+                    if (hit) return hit;
+                    // Aucune copie : liste vide (PostgREST renverrait sinon 401/0 lignes)
+                    // → l'app affiche un état vide plutôt qu'une erreur.
+                    return new Response(JSON.stringify([]), {
+                        status: 200,
+                        headers: { 'Content-Type': 'application/json' }
+                    });
+                })
+        );
+        return;
     }
 
     // Documents HTML : network-first, repli cache (navigation offline).
@@ -69,7 +138,10 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Ressources statiques : stale-while-revalidate.
+    // Ressources statiques : cache-first avec revalidation en arrière-plan.
+    // (cache-first et non stale-while-revalidate : en mode hors ligne, SWR
+    // attend la réponse réseau qui échoue TOUJOURS avant de servir le cache
+    // → 1re requête hors ligne ratée, ex. favicon.png ERR_FAILED.)
     const isStatic =
         url.pathname.startsWith('/_framework/') ||
         url.pathname.startsWith('/_content/') ||
@@ -79,13 +151,17 @@ self.addEventListener('fetch', (event) => {
         event.respondWith(
             caches.open(ASSET_CACHE).then(async (cache) => {
                 const hit = await cache.match(req);
-                const network = fetch(req)
-                    .then((res) => {
-                        if (res && res.status === 200) cache.put(req, res.clone());
-                        return res;
-                    })
-                    .catch(() => null);
-                return hit || (await network) || Response.error();
+                if (hit) {
+                    // Rafraîchissement en arrière-plan (la version neuve sera
+                    // servie à la visite suivante).
+                    fetch(req)
+                        .then((res) => { if (res && res.status === 200) cache.put(req, res.clone()); })
+                        .catch(() => null);
+                    return hit;
+                }
+                const network = await fetch(req).catch(() => null);
+                if (network && network.status === 200) cache.put(req, network.clone());
+                return network || Response.error();
             })
         );
     }

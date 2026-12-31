@@ -21,8 +21,17 @@ public class ContextService : IContextService
     public async Task<List<GtdContext>> GetContextsAsync()
     {
         if (_authService.CurrentUserId == null) return new List<GtdContext>();
-        var response = await _supabase.From<GtdContext>().Get();
-        return response.Models;
+        try
+        {
+            var response = await _supabase.From<GtdContext>().Get();
+            return response.Models;
+        }
+        catch (Exception)
+        {
+            // Hors ligne : le SW sert la dernière copie des GET déjà vus ; en son
+            // absence on dégrade en liste vide plutôt que de propager l'exception.
+            return new List<GtdContext>();
+        }
     }
 
     public async Task<GtdContext?> GetContextAsync(Guid id)

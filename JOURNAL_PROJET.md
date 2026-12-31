@@ -42,6 +42,21 @@
 - **csproj v5** : chemins en barres obliques dans `InjectScopedCssMauiAsset` (normalisation Windows).
 - À faire : commit + push → run #43 → lire les annotations via l'API publique.
 
+#### 📴 Mode hors ligne fiabilisé : cache des lectures Supabase + bannière + guards (2026-12-31 16:40 UTC) — ✅ TERMINÉ
+
+**Demande utilisateur** : « Fiabilise le mode hors ligne oui. » — diagnostic : en coupant le réseau, l'app plantait en `blazor-error-ui` car les appels Supabase (`ProjectService.GetProjectsAsync`, `TaskService.GetItemsAsync`, `ContextService.GetContextsAsync`) propageaient `TypeError: Failed to fetch` non géré (`OnInitializedAsync` de FabCapture/Agenda).
+
+**Service Worker v4** (`PersonalGTD.Web/wwwroot/sw.js`, cache `gtd-pwa-v4`, v3 purgée) :
+- **Cache des lectures Supabase (nouveau `DATA_CACHE`)** : seules les requêtes `GET` vers `*.supabase.co/rest/v1/*` sont interceptées — la réponse réussie est clonée en cache ; en cas d'échec réseau, le SW sert la dernière copie vue, ou à défaut un `Response(JSON.stringify([]))` 200 → l'app dégrade proprement en liste vide. Les écritures (POST/PATCH/DELETE) et l'auth (`/auth/`, URLs à `access_token=`) ne sont **jamais** cachées.
+- **Assets statiques : stale-while-revalidate → cache-first + revalidation en arrière-plan** (le SWR attendait la réponse réseau qui échoue hors ligne avant de consulter le cache → favicon `ERR_FAILED`).
+- **Pré-cache runtime simplifié** : .NET 10 ne génère **pas** `blazor.boot.json` (404 en local comme sur github.io) → plus de liste de pré-cache dérivée du boot ; seuls le loader + les 2 ICU `.dat` sont pré-cacheés, le reste s'accumule au premier accès en ligne.
+
+**Bannière « hors ligne »** (`MainLayout.razor` + `index.html` + `app.css`) : bandeau ambré « Hors ligne — données en date. Les modifications seront possibles au retour du réseau. » piloté par `navigator.onLine`. ⚠️ Gotcha WASM : `JS.InvokeAsync<bool>("navigator.onLine")` échoue silencieusement (propriété non callable via JSInterop) → passer par les fonctions globales `__gtdIsOnline()` / `__gtdWatchConnection(dotNetRef)` déclarées dans `index.html` (absentes côté Android → try/catch désactive la bannière sur WebView, acceptable).
+
+**Guards try/catch** : `ProjectService.GetProjectsAsync`, `TaskService.GetItemsAsync` (bloc démo `MergeDemo` déplacé dans le `try`), `ContextService.GetContextsAsync` retournent une collection vide au lieu de propager l'exception.
+
+**Vérifié Playwright** (`ctx.setOffline(true)` + navigation fraîche, caches `gtd-pwa-v4-data` = review_state/projects/tasks/contexts capturés) : offline sur `/agenda` → titre OK, bannière affichée avec le bon texte, `errorUiVisible=false`, sidebar+agenda rendus ; pas de `blazor-error-ui`. Bascule online↔offline en direct : bannière 1→0→1→0. ✅ (Artefact local unique : `page.reload()` offline après rebuild → erreurs SRI sur `.pdb/.wasm` en cache vs loader neuf ; résolu par navigation fraîche, non reproducteur après redéploiement.)
+
 #### 📅 Agenda : boutons « passes de 2 semaines » réparés + ciblage explicite (2026-12-31 01:40 UTC) — ✅ TERMINÉ
 
 **Signalé par l'utilisateur** : « Les btn les 2 dernières semaines et les 2 prochaines semaines ne fonctionnent pas. Et je ne comprends pas ce qu'ils ciblent exactement ? Si nous sommes début janvier, le calendrier s'affiche en entier, qu'est-ce que les 2 prochaines semaines afficheraient ? »

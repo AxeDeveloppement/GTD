@@ -75,17 +75,27 @@ public class TaskService : ITaskService
         // déjà uniquement les lignes autorisées pour l'utilisateur courant.
         // Le visiteur lambda du WhereExpressionVisitor ne sait pas convertir
         // une constante capturée (DemoUserId) en expression.
-        var response = await _supabase.From<GtdItem>().Get();
-#if DEMO_MODE
-        if (_authService.CurrentUserId == DemoUserId)
+        try
         {
-            return MergeDemo(response.Models
-                .Where(t => t.OwnerId == DemoUserId)
-                .OrderByDescending(t => t.CreatedAt)
-                .ToList());
-        }
+            var response = await _supabase.From<GtdItem>().Get();
+#if DEMO_MODE
+            if (_authService.CurrentUserId == DemoUserId)
+            {
+                return MergeDemo(response.Models
+                    .Where(t => t.OwnerId == DemoUserId)
+                    .OrderByDescending(t => t.CreatedAt)
+                    .ToList());
+            }
 #endif
-        return response.Models;
+            return response.Models;
+        }
+        catch (Exception)
+        {
+            // Hors ligne : le SW sert la dernière copie des GET déjà vus ; en son
+            // absence on dégrade en liste vide plutôt que de propager l'exception
+            // (blazor-error-ui). Consultation OK, écritures impossibles.
+            return Enumerable.Empty<GtdItem>();
+        }
     }
 
     public async Task<GtdItem?> GetItemAsync(Guid id)

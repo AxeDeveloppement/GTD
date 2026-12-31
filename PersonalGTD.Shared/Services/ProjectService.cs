@@ -21,8 +21,18 @@ public class ProjectService : IProjectService
     public async Task<List<GtdProject>> GetProjectsAsync()
     {
         if (_authService.CurrentUserId == null) return new List<GtdProject>();
-        var response = await _supabase.From<GtdProject>().Get();
-        return response.Models;
+        try
+        {
+            var response = await _supabase.From<GtdProject>().Get();
+            return response.Models;
+        }
+        catch (Exception)
+        {
+            // Hors ligne : le Service Worker sert la dernière copie des GET déjà vus ;
+            // si elle est absente (1re visite hors ligne), on dégrade en liste vide
+            // plutôt que de propager l'exception (blazor-error-ui).
+            return new List<GtdProject>();
+        }
     }
 
     public async Task<GtdProject?> GetProjectAsync(Guid id)

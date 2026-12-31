@@ -64,6 +64,13 @@ else if (AuthService.CurrentUser == null)
 else
 {
     <div class="app-container">
+        @if (isOffline)
+        {
+            <div class="offline-banner" role="status">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path><path d="M10.71 5.05A16 16 0 0 1 22.56 9"></path><path d="M1.42 9a15.93 15.93 0 0 1 4.7-2.88"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>
+                <span>Hors ligne — données en date. Les modifications seront possibles au retour du réseau.</span>
+            </div>
+        }
         <Sidebar @bind-IsOpen="isSidebarOpen" />
         
         <div class="main-wrapper">
@@ -125,7 +132,36 @@ else
     private bool isSidebarOpen;
     private bool isSearchOpen;
     private bool isLightTheme;
+    private bool isOffline;
     private DotNetObjectReference<MainLayout>? selfRef;
+
+    /// <summary>
+    /// Suit navigator.onLine (events online/offline du navigateur) pour afficher
+    /// une bannière discrète en mode hors ligne. Les données affichées proviennent
+    /// alors du cache Service Worker (« données en date ») : consultation OK,
+    /// écritures Supabase impossibles tant que le réseau est coupé.
+    /// </summary>
+    private async Task WatchConnectionAsync()
+    {
+        try
+        {
+            // État initial lu via une fonction JS globale (index.html).
+            // NB : JS.InvokeAsync<bool>("navigator.onLine") renvoie false en WASM
+            // (propriété non callable → bannière jamais affichée) : passer par __gtdIsOnline.
+            var online = await JS.InvokeAsync<bool>("__gtdIsOnline");
+            isOffline = !online;
+            await JS.InvokeVoidAsync("__gtdWatchConnection", DotNetObjectReference.Create(this));
+            StateHasChanged();
+        }
+        catch { /* WebView JS indisponible : bannière désactivée */ }
+    }
+
+    [JSInvokable]
+    public void SetOnlineState(bool online)
+    {
+        isOffline = !online;
+        InvokeAsync(StateHasChanged);
+    }
 
     /// <summary>Libellé du toggle thème (title + aria-label).</summary>
     private string ThemeTitle => isLightTheme ? "Passer au thème sombre" : "Passer au thème clair";
@@ -196,6 +232,9 @@ else
         // Synchronise l'icône du toggle avec le thème déjà posé par le script
         // anti-FOUC de index.html (localStorage « gtd-theme » ou prefers-color-scheme).
         _ = SyncThemeAsync();
+
+        // Suit l'état réseau pour la bannière « hors ligne » (données en date).
+        _ = WatchConnectionAsync();
     }
 
     private async Task SyncThemeAsync()
