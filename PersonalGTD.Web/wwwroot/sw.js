@@ -11,7 +11,9 @@
      flux OAuth (access_token) — données live obligatoires.
    Versionnage : incrémenter CACHE_VERSION pour purger l'ancien cache.
    ============================================================ */
-const CACHE_VERSION = 'gtd-pwa-v1';
+/* v2 : purge des caches périmés (CSS qui cassait l'affichage mobile :
+   sidebar masquée par le contenu, titre du header en absolu). */
+const CACHE_VERSION = 'gtd-pwa-v2';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const PRECACHE = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png'];

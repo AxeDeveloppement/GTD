@@ -309,13 +309,18 @@
     margin-left: 0; /* Default to mobile-first */
     transition: margin-left 0.3s ease;
     height: 100vh;
-    /* Le conteneur doit former un contexte d'empilement avec un z-index supérieur
-       à celui de la sidebar (z-index: 100, position: fixed) : ainsi les modales
-       rendues dans <main> (ex. wizard Inbox, z-index: 1000) se superposent à la
-       sidebar. Sans z-index ici, .main-wrapper reste à z-index: auto et la
-       sidebar (contexte supérieur) écrase toute la colonne principale. */
     position: relative;
-    z-index: 200;
+    /* Sur desktop (sidebar fixe visible, pas d'overlay), on garde le wrapper
+       AU-DESSUS de la sidebar (z-index: 950) pour que les modales rendues
+       dans <main> (ex. wizard Inbox, z-index: 1000) s'affichent par-dessus.
+       Sur mobile (< 768px) le z-index est retiré : un contexte d'empilement
+       au-dessus de la sidebar tiroir la masquerait à son ouverture. */
+}
+
+@media (min-width: 768px) {
+    .main-wrapper {
+        z-index: 2000;
+    }
 }
 
 @media (min-width: 768px) {
@@ -364,6 +369,8 @@
     }
 }
 
+/* Titre en flux flex (non absolu) : centré entre le bouton menu et les
+   actions à droite. En absolu il chevauchait les boutons sur petit écran. */
 .app-title {
     margin: 0;
     font-size: 1.1rem;
@@ -378,14 +385,22 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    width: auto;
-    max-width: 60%;
+    flex: 1;
+    min-width: 0; /* permet l'ellipsis dans le header */
     text-align: center;
     z-index: 1;
     animation: titleShimmer 4s linear infinite;
+}
+
+/* Anti-régression : un bundle CSS périmé (PWA offline) peut encore contenir
+   l'ancien .app-title en position:absolute avec max-width: 60% (ou 140px en
+   mobile). En absolu le titre chevauchait les boutons du header sur petit
+   écran. !important garantit que le titre reste en flux flex (centré entre
+   le menu et les actions), quel que soit le CSS en cache. */
+.app-title {
+    position: static !important;
+    transform: none !important;
+    max-width: none !important;
 }
 
 .app-title::after {

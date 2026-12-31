@@ -10,7 +10,9 @@
     position: fixed;
     top: 0;
     left: 0;
-    z-index: 100;
+    /* z-index 950 : au-dessus de .main-wrapper (200) sur mobile, sous les
+       modales de page (1000). */
+    z-index: 950;
     transition: transform 0.3s ease;
 }
 
@@ -171,6 +173,8 @@
     justify-content: center;
 }
 
+/* z-index 900 : doit passer AU-DESSUS de .main-wrapper (z-index: 200) sinon
+   le voile ne recouvre pas le contenu sur mobile. */
 .sidebar-overlay {
     position: fixed;
     top: 0;
@@ -178,7 +182,7 @@
     width: 100vw;
     height: 100vh;
     background-color: rgba(10, 10, 20, 0.6);
-    z-index: 90;
+    z-index: 900;
     backdrop-filter: blur(3px);
     transition: opacity 0.3s;
 }
