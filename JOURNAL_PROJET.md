@@ -1,5 +1,13 @@
 # 📓 Journal de progression — PersonalGTD
 
+#### 🧪 QA Playwright autonome : POST `/rest/v1/projects` en **401** (clé anon en Authorization) reproduit en mode démo → garde-fou session ajouté dans `AddProjectAsync` (2027-01-01 19:16 UTC) — ✅ correctif appliqué
+
+**Test direct de la PWA déployée** (`3ae41d2`) avec Playwright : page Publique → Accès démo → Projets → Nouveau Projet → Enregistrer.
+- Résultat : `⚠️ Enregistrement refusé par la base de données…` + réseau **POST `/rest/v1/projects` → 401**, avec `authorization: Bearer <clé ANON>` et `apikey: <clé ANON>`.
+- Diagnostic : en mode démo `CurrentSession` est NULL (aucune vraie session gotrue) → `GetAuthHeaders()` du SDK retombe sur la clé anon → PostgREST répond 401. Ce n'est **pas** le chemin Google de l'utilisateur (sa console montrait `session=présente`), mais la vulnérabilité est réelle : si `CurrentSession` est jamais NULL alors que l'UI semble connectée, toute écriture part en 401 silencieusement.
+- Correctif : `ProjectService.EnsureSessionAsync()` — si `CurrentSession` est NULL avant un INSERT, on relit la session persistée (`supabase_session`), on la valide (accessToken + refreshToken non vides) et on la réinjecte via `SetSession`. Si aucune session n'est restaurable : ABORT explicite avec message clair `[ProjectService] AddProjectAsync ABORT — aucune session utilisateur` au lieu d'un 401 obscur. `ISessionStorage` injecté dans le constructeur. Build Release : 0 erreur.
+- Note QA : `TaskService.AddItemAsync` et `ContextService` ont la même sensibilité (écriture sans session) — à aligner sur ce garde-fou (phase 4 outbox).
+
 #### 🐛 CAUSE RÉELLE du 42501 projet found : le log de traçabilité lui-même plantait — `System.Text.Json` incapable de sérialiser le dictionnaire hérité de `BaseModel` (clé `PrimaryKeyAttribute`) → exception AVANT l'INSERT → message générique (2027-01-01 19:08 UTC) — ✅ correctif appliqué
 
 **Console utilisateur (retest `32f861f`)** — trois truths majeurs :

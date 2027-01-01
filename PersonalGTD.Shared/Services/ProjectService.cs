@@ -9,13 +9,15 @@ public class ProjectService : IProjectService
     private readonly AuthService _authService;
     private readonly LocalGtdRepository _local;
     private readonly SyncEngine _sync;
+    private readonly ISessionStorage _sessionStorage;
 
-    public ProjectService(Client supabase, AuthService authService, LocalGtdRepository local, SyncEngine sync)
+    public ProjectService(Client supabase, AuthService authService, LocalGtdRepository local, SyncEngine sync, ISessionStorage sessionStorage)
     {
         _supabase = supabase;
         _authService = authService;
         _local = local;
         _sync = sync;
+        _sessionStorage = sessionStorage;
     }
 
     // La protection des données est désormais assurée par la RLS Supabase
@@ -68,6 +70,18 @@ public class ProjectService : IProjectService
         // n'est pas string (ici PrimaryKeyAttribute → bool → …), ce qui faisait
         // planter le log lui-même (DictionaryKeyTypeNotSupported) avant l'INSERT.
         Console.WriteLine($"[ProjectService] AddProjectAsync — OwnerId={project.OwnerId} CurrentUserId={_authService.CurrentUserId} session={(sessionIsPresent() ? "présente" : "NULL")} payload={Newtonsoft.Json.JsonConvert.SerializeObject(project)}");
+        // 🛡️ Garde-fou session (cause du 401 sur POST) : en mode démo ou si la
+        // session gotrue a expiré sans qu'on s'en aperçoive, CurrentSession est
+        // NULL et le SDK envoie la clé ANON en Authorization → PostgREST répond
+        // 401. On tente d'abord une restauration depuis le localStorage
+        // (la session y est persistée par le SDK), on n'écrit en base que si une
+        // vraie session utilisateur est présente.
+        var session = await EnsureSessionAsync();
+        if (session == null)
+        {
+            Console.WriteLine("[ProjectService] AddProjectAsync ABORT — aucune session utilisateur (session gotrue NULL). Reconnexion requise.");
+            throw new InvalidOperationException("Session expirée ou absente — reconnectez-vous avant d'enregistrer.");
+        }
         try
         {
             await _supabase.From<GtdProject>().Insert(project);
@@ -84,6 +98,44 @@ public class ProjectService : IProjectService
     {
         try { return _supabase.Auth.CurrentSession != null; }
         catch { return false; }
+    }
+
+    // Restaure la session gotrue depuis la persistance si CurrentSession est
+    // NULL (ex : CurrentSession non encore chargée despite InitializeAsync, ou
+    // session en mémoire perdue). Le SDK (gotrue-csharp 6.0.3) n'expose pas de
+    // GetSessionAsync : on relit la session persistée par AuthService et on la
+    // réinjecte via SetSession (exige accessToken ET refreshToken non vides).
+    private async Task<Supabase.Gotrue.Session?> EnsureSessionAsync()
+    {
+        try
+        {
+            var current = _supabase.Auth.CurrentSession;
+            if (current != null) return current;
+
+            var saved = await _sessionStorage.GetItemAsync("supabase_session");
+            if (string.IsNullOrEmpty(saved))
+            {
+                Console.WriteLine("[ProjectService] EnsureSessionAsync — CurrentSession NULL et aucune session persistée.");
+                return null;
+            }
+
+            var session = Newtonsoft.Json.JsonConvert.DeserializeObject<Supabase.Gotrue.Session>(saved);
+            if (session == null || string.IsNullOrEmpty(session.AccessToken) || string.IsNullOrEmpty(session.RefreshToken))
+            {
+                Console.WriteLine("[ProjectService] EnsureSessionAsync — session persistée incomplète, restauration impossible.");
+                return null;
+            }
+
+            await _supabase.Auth.SetSession(session.AccessToken, session.RefreshToken);
+            var restored = _supabase.Auth.CurrentSession;
+            Console.WriteLine($"[ProjectService] EnsureSessionAsync — CurrentSession était NULL, session restaurée depuis la persistance : {(restored != null ? "OK" : "ÉCHEC")}");
+            return restored;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[ProjectService] EnsureSessionAsync ÉCHEC — {ex.GetType().Name}: {ex.Message}");
+            return null;
+        }
     }
 
     public async Task UpdateProjectAsync(GtdProject project)
