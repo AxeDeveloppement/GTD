@@ -1,7 +1,102 @@
 using PersonalGTD.Shared.Models;
 using System.Text.Json;
 
+// Les DTO de cache (TaskCacheDto/ProjectCacheDto/ContextCacheDto) sont déclarés
+// en haut de fichier et sont la SEULE représentation sérialisable des modèles
+// GTD pour le cache IndexedDB (System.Text.Json refuse les héritiers de
+// BaseModel — voir la doc des DTO).
+
 namespace PersonalGTD.Shared.Services;
+
+/// <summary>
+/// DTO de cache sérialisable par System.Text.Json (bridge JSInterop vers
+/// IndexedDB). ⚠️ Les modèles GTD héritent de BaseModel dont la propriété
+/// PrimaryKey est un Dictionary<PrimaryKeyAttribute, object> : System.Text.Json
+/// refuse ce type de clé (DictionaryKeyTypeNotSupported) → chaque écriture au
+/// cache levait une exception avalée par LocalStore → le cache IndexedDB
+/// n'a JAMAIS été rempli → repli « hors ligne » toujours vide et curseur de
+/// sync inutile. Ces DTO plats (proprio-gets/set, même nommage que les
+/// modèles) rendent le cache réellement persistant.
+/// </summary>
+public sealed class TaskCacheDto
+{
+    public Guid Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Note { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+    public GtdStatus Status { get; set; }
+    public Guid? ProjectId { get; set; }
+    public Guid? ContextId { get; set; }
+    public int EnergyLevel { get; set; }
+    public int EstimatedTimeMinutes { get; set; }
+    public DateTime? DueDate { get; set; }
+    public string? WaitingFor { get; set; }
+    public string Horizon { get; set; } = string.Empty;
+    public Guid? OwnerId { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public bool IsDeleted { get; set; }
+
+    public static TaskCacheDto From(GtdItem t) => new()
+    {
+        Id = t.Id, Title = t.Title, Note = t.Note, CreatedAt = t.CreatedAt,
+        Status = t.Status, ProjectId = t.ProjectId, ContextId = t.ContextId,
+        EnergyLevel = t.EnergyLevel, EstimatedTimeMinutes = t.EstimatedTimeMinutes,
+        DueDate = t.DueDate, WaitingFor = t.WaitingFor, Horizon = t.Horizon,
+        OwnerId = t.OwnerId, UpdatedAt = t.UpdatedAt, IsDeleted = t.IsDeleted
+    };
+
+    public GtdItem ToModel() => new()
+    {
+        Id = Id, Title = Title, Note = Note, CreatedAt = CreatedAt,
+        Status = Status, ProjectId = ProjectId, ContextId = ContextId,
+        EnergyLevel = EnergyLevel, EstimatedTimeMinutes = EstimatedTimeMinutes,
+        DueDate = DueDate, WaitingFor = WaitingFor, Horizon = Horizon,
+        OwnerId = OwnerId, UpdatedAt = UpdatedAt, IsDeleted = IsDeleted
+    };
+}
+
+public sealed class ProjectCacheDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string Outcome { get; set; } = string.Empty;
+    public string Color { get; set; } = string.Empty;
+    public Guid? OwnerId { get; set; }
+    public GtdStatus Status { get; set; }
+    public DateTime UpdatedAt { get; set; }
+
+    public static ProjectCacheDto From(GtdProject p) => new()
+    {
+        Id = p.Id, Name = p.Name, Description = p.Description, Outcome = p.Outcome,
+        Color = p.Color, OwnerId = p.OwnerId, Status = p.Status, UpdatedAt = p.UpdatedAt
+    };
+
+    public GtdProject ToModel() => new()
+    {
+        Id = Id, Name = Name, Description = Description, Outcome = Outcome,
+        Color = Color, OwnerId = OwnerId, Status = Status, UpdatedAt = UpdatedAt
+    };
+}
+
+public sealed class ContextCacheDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Color { get; set; } = string.Empty;
+    public Guid? OwnerId { get; set; }
+    public DateTime UpdatedAt { get; set; }
+
+    public static ContextCacheDto From(GtdContext c) => new()
+    {
+        Id = c.Id, Name = c.Name, Color = c.Color, OwnerId = c.OwnerId, UpdatedAt = c.UpdatedAt
+    };
+
+    public GtdContext ToModel() => new()
+    {
+        Id = Id, Name = Name, Color = Color, OwnerId = OwnerId, UpdatedAt = UpdatedAt
+    };
+}
 
 /// <summary>
 /// Sync incrémentale (phase 3) : orchestration cache IndexedDB ↔ Supabase.
@@ -53,15 +148,20 @@ public class SyncEngine
         try
         {
             var lastSync = await GetLastSyncAsync(ns);
-            var lastSyncUtc = lastSync?.ToUniversalTime();
             List<GtdItem> models;
             if (lastSync != null)
             {
-                // Sync incrémentale : seules les lignes modifiées depuis lastSync.
+                // Sync incrémentale : overlap de 2 min pour tolérer l'écart
+                // d'horloge client ↔ serveur (le curseur vient du serveur, les
+                // lignes sont écrites par le serveur — le chevauchement évite
+                // de manquer une ligne dont updated_at serait légèrement
+                // antérieur au curseur).
+                var overlap = lastSync.Value.AddSeconds(-OverlapSeconds);
                 var response = await _supabase.From<GtdItem>()
-                    .Where(x => x.UpdatedAt > lastSyncUtc!.Value)
+                    .Where(x => x.UpdatedAt > overlap)
                     .Get();
                 models = response.Models;
+                Console.WriteLine($"[SyncEngine] Tâches incrémentales : {models.Count} lignes depuis {overlap:O}");
             }
             else
             {
@@ -71,21 +171,69 @@ public class SyncEngine
                 models = full.Models;
             }
 
-            var merged = MergeLastWriteWins(
-                await _local.LoadTasksAsync(userId.Value),
-                models.Where(t => t.OwnerId == userId.Value).ToList());
+            var cachedList = await _local.LoadTasksAsync(userId.Value);
+            var myRows = models.Where(t => t.OwnerId == userId.Value).ToList();
 
-            await _store.SaveTasksBulkAsync(ns, merged);
-            await _store.SetMetaAsync(ns, new SyncMeta { LastSync = DateTime.UtcNow });
-            return merged.Where(t => !t.IsDeleted).ToList();
+            // Self-heal : sync incrémentale vide ALORS QUE le cache n'est pas
+            // vide = état incohérent probable (poisoning du curseur, écart
+            // d'horloge, RLS qui filtrait autre chose avant) → rechargement
+            // complet de sécurité. Coût : un GET supplémentaire sur ce cas rare.
+            if (myRows.Count == 0 && cachedList.Count > 0)
+            {
+                Console.WriteLine($"[SyncEngine] Tâches : incrémentale vide mais cache non vide ({cachedList.Count}) → rechargement complet (self-heal)");
+                var full = await _supabase.From<GtdItem>().Get();
+                myRows = full.Models.Where(t => t.OwnerId == userId.Value).ToList();
+            }
+
+            var merged = MergeLastWriteWins(cachedList, myRows);
+            var visible = merged.Where(t => !t.IsDeleted).ToList();
+
+            await PersistAsync(ns, visible, "tasks");
+            return visible;
         }
-        catch
+        catch (Exception ex)
         {
-            // Hors ligne (ou migration non appliquée) : le cacheIndexedDB,
-            // enrichi des écritures locales, sert de source de vérité.
+            // Hors ligne (ou migration non appliquée, session en cours
+            // d'établissement…) : le cache IndexedDB, enrichi des écritures
+            // locales, sert de source de vérité. Trace visible en console.
+            Console.WriteLine($"[SyncEngine] GetTasksAsync ÉCHEC ({ex.GetType().Name}: {ex.Message}) — repli sur le cache local pour userId={userId.Value}");
             var cached = await _local.LoadTasksAsync(userId.Value);
             return cached.Where(t => !t.IsDeleted).ToList();
         }
+    }
+
+    /// <summary>
+    /// Écrit le cache IndexedDB (DTO plats → System.Text.Json OK) et pose le
+    /// curseur de sync dérivé du max(updated_at) REÇU (horloge serveur) avec
+    /// un overlap : jamais l'horloge client, qui peut avancer dans le futur
+    /// et rendre des lignes définitivement invisibles à la sync incrémentale.
+    /// </summary>
+    private async Task PersistAsync<T>(string ns, List<T> visible, string collection)
+    {
+        var maxUpdated = visible.Count > 0
+            ? visible.Max(x => GetUpdatedAt(x!)).ToUniversalTime()
+            : (DateTime?)null;
+        var cursor = maxUpdated != null ? maxUpdated.Value.AddSeconds(-OverlapSeconds) : DateTime.UtcNow;
+
+        switch (collection)
+        {
+            case "tasks":
+                await _store.SaveTasksDtoAsync(ns, visible.Cast<GtdItem>().Select(TaskCacheDto.From).ToList());
+                break;
+            case "projects":
+                await _store.SaveProjectsDtoAsync(ns, visible.Cast<GtdProject>().Select(ProjectCacheDto.From).ToList());
+                break;
+            case "contexts":
+                await _store.SaveContextsDtoAsync(ns, visible.Cast<GtdContext>().Select(ContextCacheDto.From).ToList());
+                break;
+        }
+        await _store.SetMetaAsync(ns, new SyncMeta { LastSync = cursor });
+    }
+
+    private static DateTime GetUpdatedAt(object item)
+    {
+        var value = item.GetType().GetProperty("UpdatedAt")?.GetValue(item);
+        return value is DateTime dt ? dt : DateTime.MinValue;
     }
 
     /// <summary>
@@ -105,12 +253,13 @@ public class SyncEngine
         try
         {
             var lastSync = await GetLastSyncAsync(ns);
-            var lastSyncUtc = lastSync?.ToUniversalTime();
             List<GtdProject> models;
             if (lastSync != null)
             {
+                // Sync incrémentale avec overlap (voir GetTasksAsync).
+                var overlap = lastSync.Value.AddSeconds(-OverlapSeconds);
                 var response = await _supabase.From<GtdProject>()
-                    .Where(x => x.UpdatedAt > lastSyncUtc!.Value)
+                    .Where(x => x.UpdatedAt > overlap)
                     .Get();
                 models = response.Models;
             }
@@ -120,13 +269,21 @@ public class SyncEngine
                 models = full.Models;
             }
 
-            var merged = MergeLastWriteWins(
-                await _local.LoadProjectsAsync(userId.Value),
-                models.Where(p => p.OwnerId == userId.Value).ToList());
+            var cachedList = await _local.LoadProjectsAsync(userId.Value);
+            var myRows = models.Where(p => p.OwnerId == userId.Value).ToList();
 
-            await _store.SaveProjectsBulkAsync(ns, merged);
-            await _store.SetMetaAsync(ns, new SyncMeta { LastSync = DateTime.UtcNow });
-            Console.WriteLine($"[SyncEngine] GetProjectsAsync OK — {models.Count} reçues depuis la base, {merged.Count} fusionnées (userId={userId.Value})");
+            // Self-heal (voir GetTasksAsync) : incrémentale vide + cache non vide
+            // → état incohérent → rechargement complet.
+            if (myRows.Count == 0 && cachedList.Count > 0)
+            {
+                Console.WriteLine($"[SyncEngine] Projets : incrémentale vide mais cache non vide ({cachedList.Count}) → rechargement complet (self-heal)");
+                var full = await _supabase.From<GtdProject>().Get();
+                myRows = full.Models.Where(p => p.OwnerId == userId.Value).ToList();
+            }
+
+            var merged = MergeLastWriteWins(cachedList, myRows);
+            await PersistAsync(ns, merged, "projects");
+            Console.WriteLine($"[SyncEngine] GetProjectsAsync OK — {myRows.Count} reçues depuis la base, {merged.Count} fusionnées (userId={userId.Value})");
             return merged;
         }
         catch (Exception syncEx)
@@ -157,12 +314,13 @@ public class SyncEngine
         try
         {
             var lastSync = await GetLastSyncAsync(ns);
-            var lastSyncUtc = lastSync?.ToUniversalTime();
             List<GtdContext> models;
             if (lastSync != null)
             {
+                // Sync incrémentale avec overlap (voir GetTasksAsync).
+                var overlap = lastSync.Value.AddSeconds(-OverlapSeconds);
                 var response = await _supabase.From<GtdContext>()
-                    .Where(x => x.UpdatedAt > lastSyncUtc!.Value)
+                    .Where(x => x.UpdatedAt > overlap)
                     .Get();
                 models = response.Models;
             }
@@ -172,16 +330,24 @@ public class SyncEngine
                 models = full.Models;
             }
 
-            var merged = MergeLastWriteWins(
-                await _local.LoadContextsAsync(userId.Value),
-                models.Where(c => c.OwnerId == userId.Value).ToList());
+            var cachedList = await _local.LoadContextsAsync(userId.Value);
+            var myRows = models.Where(c => c.OwnerId == userId.Value).ToList();
 
-            await _store.SaveContextsBulkAsync(ns, merged);
-            await _store.SetMetaAsync(ns, new SyncMeta { LastSync = DateTime.UtcNow });
+            // Self-heal (voir GetTasksAsync).
+            if (myRows.Count == 0 && cachedList.Count > 0)
+            {
+                Console.WriteLine($"[SyncEngine] Contextes : incrémentale vide mais cache non vide ({cachedList.Count}) → rechargement complet (self-heal)");
+                var full = await _supabase.From<GtdContext>().Get();
+                myRows = full.Models.Where(c => c.OwnerId == userId.Value).ToList();
+            }
+
+            var merged = MergeLastWriteWins(cachedList, myRows);
+            await PersistAsync(ns, merged, "contexts");
             return merged;
         }
-        catch
+        catch (Exception ex)
         {
+            Console.WriteLine($"[SyncEngine] GetContextsAsync ÉCHEC ({ex.GetType().Name}: {ex.Message}) — repli sur le cache local pour userId={userId.Value}");
             var cached = await _local.LoadContextsAsync(userId.Value);
             return cached;
         }
@@ -197,6 +363,13 @@ public class SyncEngine
     {
         public DateTime LastSync { get; set; }
     }
+
+    /// <summary>
+    /// Chevauchement appliqué aux bornes de sync (overlap soustrait du curseur
+    /// ET du curseur lu) : tolère les écarts d'horloge et les écritures dont
+    /// updated_at serait légèrement antérieur au curseur. LWW déduplique.
+    /// </summary>
+    private const int OverlapSeconds = 120;
 
     private async Task<DateTime?> GetLastSyncAsync(string ns)
     {
@@ -237,7 +410,8 @@ public class SyncEngine
     }
 
     private static Guid GetId<T>(T item) =>
-        item.GetType().GetProperty("Id")?.GetValue(item) is Guid id ? id : Guid.Empty;
+        item is null ? Guid.Empty
+            : item.GetType().GetProperty("Id")?.GetValue(item) is Guid id ? id : Guid.Empty;
 
     private static bool IsNewer<T>(T a, T b)
     {

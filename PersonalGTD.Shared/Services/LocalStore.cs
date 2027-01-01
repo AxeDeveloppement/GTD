@@ -103,6 +103,109 @@ public class LocalStore
         return prop?.GetValue(value) is Guid id ? id.ToString() : Guid.NewGuid().ToString();
     }
 
+    // ---- Accès DTO de cache (System.Text.Json-safe) -------------------------
+    // ⚠️ Les modèles GtdItem/GtdProject/GtdContext héritent de BaseModel dont la
+    // propriété PrimaryKey est un Dictionary<PrimaryKeyAttribute, object> :
+    // System.Text.Json (utilisé par JSInterop) refuse de sérialiser un tel type
+    // de clé → chaque put levait une exception avalée ici → le cache IndexedDB
+    // n'a JAMAIS été rempli (repli « hors ligne » toujours vide). Le cache
+    // passe donc par les DTO plats TaskCacheDto/ProjectCacheDto/ContextCacheDto.
+    // Les DTO sont internal au namespace PersonalGTD.Shared.Services ; les
+    // sérialisations explicites ci-dessous évitent toute dépendance générique.
+
+    public async Task SaveTasksDtoAsync(string ns, List<TaskCacheDto> items)
+    {
+        foreach (var dto in items)
+        {
+            try { await _js.InvokeAsync<bool>("__gtdLocalStore.put", ns, dto.Id.ToString(), JsonSerializer.Serialize(dto, typeof(TaskCacheDto), JsonOptions)); }
+            catch { }
+        }
+    }
+
+    public async Task<List<TaskCacheDto>> LoadTasksDtoAsync(string ns)
+    {
+        try
+        {
+            var raw = await _js.InvokeAsync<List<string>>("__gtdLocalStore.getAll", ns);
+            return (raw ?? new List<string>())
+                .Select(s => JsonSerializer.Deserialize<TaskCacheDto>(s, JsonOptions))
+                .Where(d => d != null).Select(d => d!).ToList();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[LocalStore] LoadTasksDtoAsync ÉCHEC pour {ns} ({ex.GetType().Name}: {ex.Message})");
+            return new List<TaskCacheDto>();
+        }
+    }
+
+    public async Task<List<GtdItem>> LoadTasksAsModelsAsync(string ns)
+    {
+        var dtos = await LoadTasksDtoAsync(ns);
+        return dtos.Select(d => d.ToModel()).ToList();
+    }
+
+    public async Task SaveProjectsDtoAsync(string ns, List<ProjectCacheDto> items)
+    {
+        foreach (var dto in items)
+        {
+            try { await _js.InvokeAsync<bool>("__gtdLocalStore.put", ns, dto.Id.ToString(), JsonSerializer.Serialize(dto, typeof(ProjectCacheDto), JsonOptions)); }
+            catch { }
+        }
+    }
+
+    public async Task<List<ProjectCacheDto>> LoadProjectsDtoAsync(string ns)
+    {
+        try
+        {
+            var raw = await _js.InvokeAsync<List<string>>("__gtdLocalStore.getAll", ns);
+            return (raw ?? new List<string>())
+                .Select(s => JsonSerializer.Deserialize<ProjectCacheDto>(s, JsonOptions))
+                .Where(d => d != null).Select(d => d!).ToList();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[LocalStore] LoadProjectsDtoAsync ÉCHEC pour {ns} ({ex.GetType().Name}: {ex.Message})");
+            return new List<ProjectCacheDto>();
+        }
+    }
+
+    public async Task<List<GtdProject>> LoadProjectsAsModelsAsync(string ns)
+    {
+        var dtos = await LoadProjectsDtoAsync(ns);
+        return dtos.Select(d => d.ToModel()).ToList();
+    }
+
+    public async Task SaveContextsDtoAsync(string ns, List<ContextCacheDto> items)
+    {
+        foreach (var dto in items)
+        {
+            try { await _js.InvokeAsync<bool>("__gtdLocalStore.put", ns, dto.Id.ToString(), JsonSerializer.Serialize(dto, typeof(ContextCacheDto), JsonOptions)); }
+            catch { }
+        }
+    }
+
+    public async Task<List<ContextCacheDto>> LoadContextsDtoAsync(string ns)
+    {
+        try
+        {
+            var raw = await _js.InvokeAsync<List<string>>("__gtdLocalStore.getAll", ns);
+            return (raw ?? new List<string>())
+                .Select(s => JsonSerializer.Deserialize<ContextCacheDto>(s, JsonOptions))
+                .Where(d => d != null).Select(d => d!).ToList();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[LocalStore] LoadContextsDtoAsync ÉCHEC pour {ns} ({ex.GetType().Name}: {ex.Message})");
+            return new List<ContextCacheDto>();
+        }
+    }
+
+    public async Task<List<GtdContext>> LoadContextsAsModelsAsync(string ns)
+    {
+        var dtos = await LoadContextsDtoAsync(ns);
+        return dtos.Select(d => d.ToModel()).ToList();
+    }
+
     /// <summary>
     /// Préfixe un namespace par l'utilisateur : « tasks:{userId} ».
     /// </summary>

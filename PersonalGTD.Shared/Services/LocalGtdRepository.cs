@@ -22,23 +22,33 @@ public class LocalGtdRepository
         _store = store;
     }
 
-    public Task SaveTasksAsync(Guid userId, IEnumerable<GtdItem> items) =>
-        SaveCollectionAsync("tasks", userId, items);
+    // ⚠️ Les accès typés passent par les DTO de cache (TaskCacheDto etc.) :
+    // System.Text.Json (JSInterop) ne sait PAS sérialiser un modèle héritier
+    // de BaseModel (Dictionary<PrimaryKeyAttribute, object>) — voir LocalStore.
+
+    public async Task SaveTasksAsync(Guid userId, IEnumerable<GtdItem> items) =>
+        await _store.SaveTasksDtoAsync(UserNs("tasks", userId),
+            items.Select(TaskCacheDto.From).ToList());
 
     public Task<List<GtdItem>> LoadTasksAsync(Guid userId) =>
-        LoadCollectionAsync<GtdItem>("tasks", userId);
+        _store.LoadTasksAsModelsAsync(UserNs("tasks", userId));
 
-    public Task SaveProjectsAsync(Guid userId, IEnumerable<GtdProject> projects) =>
-        SaveCollectionAsync("projects", userId, projects);
+    public async Task SaveProjectsAsync(Guid userId, IEnumerable<GtdProject> projects) =>
+        await _store.SaveProjectsDtoAsync(UserNs("projects", userId),
+            projects.Select(ProjectCacheDto.From).ToList());
 
     public Task<List<GtdProject>> LoadProjectsAsync(Guid userId) =>
-        LoadCollectionAsync<GtdProject>("projects", userId);
+        _store.LoadProjectsAsModelsAsync(UserNs("projects", userId));
 
-    public Task SaveContextsAsync(Guid userId, IEnumerable<GtdContext> contexts) =>
-        SaveCollectionAsync("contexts", userId, contexts);
+    public async Task SaveContextsAsync(Guid userId, IEnumerable<GtdContext> contexts) =>
+        await _store.SaveContextsDtoAsync(UserNs("contexts", userId),
+            contexts.Select(ContextCacheDto.From).ToList());
 
     public Task<List<GtdContext>> LoadContextsAsync(Guid userId) =>
-        LoadCollectionAsync<GtdContext>("contexts", userId);
+        _store.LoadContextsAsModelsAsync(UserNs("contexts", userId));
+
+    private static string UserNs(string collection, Guid userId) =>
+        LocalStore.UserNamespace(collection, userId);
 
     /// <summary>
     /// Purge toutes les collections d'un utilisateur (logout / changement de compte).
@@ -65,31 +75,13 @@ public class LocalGtdRepository
     public async Task MarkTaskDeletedAsync(Guid userId, Guid taskId)
     {
         var ns = $"tasks:{userId}";
-        var items = await _store.GetAllAsync<GtdItem>(ns);
-        var item = items.FirstOrDefault(t => t.Id == taskId);
-        if (item is null)
+        var dtos = await _store.LoadTasksDtoAsync(ns);
+        var dto = dtos.FirstOrDefault(t => t.Id == taskId);
+        if (dto is null)
         {
-            item = new GtdItem { Id = taskId, OwnerId = userId };
+            dto = new TaskCacheDto { Id = taskId, OwnerId = userId };
         }
-        item.IsDeleted = true;
-        await _store.SaveAsync(ns, item);
-    }
-
-    private async Task SaveCollectionAsync<T>(string collection, Guid userId, IEnumerable<T> items)
-    {
-        var ns = LocalStore.UserNamespace(collection, userId);
-        // Purge puis réécriture : évite les résidus d'éléments supprimés côté serveur.
-        await _store.ClearNamespaceAsync(ns);
-        foreach (var item in items)
-        {
-            await _store.SaveAsync(ns, item);
-        }
-    }
-
-    private async Task<List<T>> LoadCollectionAsync<T>(string collection, Guid userId)
-    {
-        var ns = LocalStore.UserNamespace(collection, userId);
-        var items = await _store.GetAllAsync<T>(ns);
-        return items;
+        dto.IsDeleted = true;
+        await _store.SaveTasksDtoAsync(ns, new List<TaskCacheDto> { dto });
     }
 }
