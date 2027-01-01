@@ -1,6 +1,6 @@
 {
-  "name": "Mon organiseur GTD",
-  "short_name": "GTD",
+  "name": "Mon organiseur",
+  "short_name": "Mon organiseur",
   "description": "Application de gestion de tâches GTD : capture, clarification, agenda par contexte, revue hebdomadaire. Fonctionne hors-ligne.",
   "lang": "fr",
   "start_url": "./",

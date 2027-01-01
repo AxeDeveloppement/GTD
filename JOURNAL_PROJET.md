@@ -1,5 +1,13 @@
 # 📓 Journal de progression — PersonalGTD
 
+#### 🏷️ Renommage « Mon organiseur » + manifest toujours réseau-d'abord + SW v8 (2027-01-01 20:50 UTC) — ✅ implémenté
+- **Demande utilisateur** : l'app installée s'appelle « GTD » → vouloir « Mon organiseur » au moment de l'installation ; et question sur le délai de propagation des correctifs au relancement.
+- **`manifest.webmanifest`** : `name` → « Mon organiseur », `short_name` → « Mon organiseur » (c'est ce nom que l'OS affiche à l'installation PWA).
+- **`index.html`** : `<title>` → « Mon organiseur » ; `apple-mobile-web-app-title` → « Mon organiseur » (icône iOS).
+- **`sw.js`** : le `manifest.webmanifest` passe en **toujours réseau d'abord** (il était cache-first comme les autres statiques → un manifest pérenne aurait bloqué l'ancien nom après redéploiement) ; `CACHE_VERSION` v7 → **v8** (purge des caches v1..v7 à l'activate).
+- **Note propagation** : les modifications PWA se propagent au relancement, mais le navigateur vérifie le SW en arrière-plan → un second rechargement (ou la fermeture/réouverture de l'app installée) est nécessaire pour appliquer la nouvelle version.
+- **Vérification** : build Release 0 erreur.
+
 #### 📱 Mobile : capture Inbox repliée par défaut + bouton « + » flottant déplaçable au doigt (2027-01-01 20:40 UTC) — ✅ implémenté
 - **Demande utilisateur** : (1) sur mobile, le formulaire d'ajout de tâche de l'Inbox apparaît ouvert par défaut → préférer un formulaire fermé pour favoriser la consultation des tâches ; (2) le bouton « + » flottant masque parfois des éléments en bas (ex. bouton supprimer du dernier projet) → le rendre déplaçable par glisser.
 - **Correctif 1 — capture repliée dès le premier rendu** (`Home.razor`) : la détection mobile existait uniquement via `matchMedia` en JS interop dans `OnAfterRenderAsync` → le PREMIER rendu montrait le formulaire ouvert. Ajout d'une détection immédiate `RuntimeInformation.OSDescription` (host MAUI Android/iOS) → `captureExpanded = false` dès l'init sur mobile ; le JS interop reste en filet de sécurité (navigateur desktop en fenêtre étroite).

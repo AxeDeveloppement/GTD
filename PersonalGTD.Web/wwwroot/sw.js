@@ -21,13 +21,11 @@
    volée accumule les .wasm à la 1re visite en ligne.
    Versionnage : incrémenter CACHE_VERSION pour purger l'ancien cache.
    ============================================================ */
-/* v6 : purge complète des caches. Cause du « premier passage vide, F5 nécessaire » :
-   les GET Supabase étaient mis en cache (DATA_CACHE) puis servis en cache-first
-   par le navigateur/HTTP cache → la 1re consultation de la page affichait des
-   listes périmées (ex. projets/tâches créées absentes) jusqu'à un rechargement
-   forcé. On incrémente la version : l'activate supprime tous les caches
-   antérieurs (gtd-pwa-v1..v5) et la 1re visite repart propre. */
-const CACHE_VERSION = 'gtd-pwa-v7';
+/* v6 : purge complète des caches (cause « 1re consultation vide »).
+   v8 : renomme l'app en « Mon organiseur » (manifest + titre) et rend le
+   manifest.webmanifest TOUJOURS réseau d'abord — le nom d'installation doit
+   suivre les redéploiements sans dépendre du cache. */
+const CACHE_VERSION = 'gtd-pwa-v8';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
@@ -153,6 +151,23 @@ self.addEventListener('fetch', (event) => {
         /\.(css|js|png|woff2?|ttf|webmanifest|json)$/.test(url.pathname);
 
     if (isStatic) {
+        // manifest.webmanifest : TOUJOURS réseau d'abord (jamais de cache-first) —
+        // le nom affiché à l'installation vient de là ; un cache pérenne
+        // empêcherait le nouveau nom d'apparaître après redéploiement.
+        if (url.pathname.endsWith('manifest.webmanifest')) {
+            event.respondWith(
+                fetch(req)
+                    .then((res) => {
+                        if (res && res.status === 200) {
+                            const copy = res.clone();
+                            caches.open(ASSET_CACHE).then((c) => c.put(req, copy)).catch(() => {});
+                        }
+                        return res;
+                    })
+                    .catch(async () => (await caches.match(req)) || Response.error())
+            );
+            return;
+        }
         event.respondWith(
             caches.open(ASSET_CACHE).then(async (cache) => {
                 const hit = await cache.match(req);
