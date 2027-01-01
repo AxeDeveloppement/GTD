@@ -1,5 +1,21 @@
 # 📓 Journal de progression — PersonalGTD
 
+#### 🎯 42501 résiduel ISOLÉ sur la table `projects` côté base — scripts diagnostic + correctif RLS fournis à exécuter dans le SQL Editor Supabase (2027-01-01 18:54 UTC) — 🔎 en attente d'exécution utilisateur
+
+**Retest utilisateur après `dd5612a` — BREAKTHROUGH partiel** : stockage vidé, connexion Google fonctionne, **l'ajout de TÂCHE fonctionne** (session confirmée : les correctifs `fd47e88` + `a4e7444` tournent bien). Le mode démo charge tout. Deux anomalies résiduelles :
+1. **Création de PROJET toujours 42501** — « Enregistrement refusé par la base de données (droits d'accès) ».
+2. **Premier passage vide** sur les pages compte réel (tâches/projets non chargés, refresh manuel nécessaire) — à investiguer ensuite.
+
+**Déduction logique** : [`TaskService.AddItemAsync()`](PersonalGTD.Shared/Services/TaskService.cs:126) et [`ProjectService.AddProjectAsync()`](PersonalGTD.Shared/Services/ProjectService.cs:58) ont un code client IDENTIQUE (`OwnerId = CurrentUserId` + `Insert`), et la migration [`20270101000000_open_signup_owner_only.sql`](supabase/migrations/20270101000000_open_signup_owner_only.sql) définit des politiques byte-identiques pour les deux tables. Même session, une table passe, l'autre non ⇒ **la politique `projects_insert` ACTIVE en base diverge de celle du dépôt** (probablement l'ancienne politique dépendante de `public.allowed_users` de la migration [`20261228190722_rls_owner.sql`](supabase/migrations/20261228190722_rls_owner.sql) qui subsisterait, ou une politique restrictive supplémentaire).
+
+**Sondages live (PostgREST + clé anon)** : lignes démo lisibles sur les 3 tables (politiques demo-read actives) ; migrations 20261229020000→20261231000000 appliquées (colonnes `waiting_for`/`horizon`/`outcome`/`updated_at` présentes) ; INSERT anon bloqué sur DEUX tables (RLS active partout) — la divergence est donc bien au niveau des politiques `projects`, invisible via PostgREST (`pg_policies` non exposé).
+
+**Livrables** (à exécuter par l'utilisateur dans Supabase → SQL Editor) :
+- [`supabase/diagnostic_rls_projects.sql`](supabase/diagnostic_rls_projects.sql) : lecture seule — dump `pg_policies` (projects/tasks/contexts), contraintes `pg_constraint`, contenu `allowed_users`.
+- [`supabase/fix_rls_projects.sql`](supabase/fix_rls_projects.sql) : idempotent — drop + recréation des politiques INSERT/UPDATE/DELETE en `owner_id = auth.uid()` seul (variantes de noms résiduelles incluses), ne touche pas aux politiques de lecture démo, requête de vérification en fin de script.
+
+**Reste à traiter** : « premier passage ne charge pas, actualiser nécessaire » sur compte réel — candidats : SyncEngine incrémental, délai d'init Supabase (timeout 2 s) vs requêtes des pages, ou persistance de session.
+
 #### 🩺 Diagnostic ajouté — « journal de bord » dans `InitializeAsync()` + headers utilisateur encore en anon (2027-01-01 18:36 UTC) — 🔎 diagnostic déployé
 
 **Retest utilisateur après `a4e7444`** : toujours « aucun changement » — les headers du POST `projects` montrent `apikey ≡ authorization` avec le JWT **anon** (HS256, `role: anon`) : la session utilisateur n'est toujours pas établie côté navigateur. Ambiguïté non résolue : soit le correctif `a4e7444` n'était pas encore déployé au moment du test, soit `SetSession` échoue encore — les headers seuls ne permettent pas de trancher.
