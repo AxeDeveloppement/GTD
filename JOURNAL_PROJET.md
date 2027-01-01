@@ -1,5 +1,15 @@
 # 📓 Journal de progression — PersonalGTD
 
+#### 🐛 Cause racine n°2 du 401/42501 : `ProcessHashFragment()` découpait le fragment OAuth avec `Split('=')` sans limite → les `=` des JWT base64 cassaient le parsing → session jamais établie depuis le hash (2027-01-01 18:26 UTC) — ✅ correctif appliqué
+
+**Retest utilisateur après déploiement `fd47e88`** : toujours le 401/42501, mais la console révèle désormais la vérité — l'URL contient bien un fragment OAuth complet (`access_token` JWT `authenticated` + `refresh_token`) et AUCUN log `[AuthService]` n'apparaît. La session n'a jamais été établie depuis le hash.
+
+**Cause racine trouvée par décompilation du flux** : [`ProcessHashFragment()`](PersonalGTD.Shared/Services/AuthService.cs:338) découpait chaque paramètre du fragment avec `part.Split('=')` **sans limite**. Un JWT base64url peut contenir le caractère `=` dans sa signature ; les morceaux produits avaient alors `Length != 2` → le `continue` silencieux ignorait `access_token` et/ou `refresh_token` → `SetSession` jamais appelé (ou appelé avec des données vides) → aucune session → JWT anon en `Authorization` → 401/42501. C'est le même symptôme que la cause racine n°1 (session absente) mais par un chemin différent : la première passe (piste `SetSession`/`refreshToken`) était réelle mais incomplète.
+
+**Correctif** : `part.Split('=', 2)` — la valeur est désormais tout ce qui suit le premier `=`, `=` inclus. Ajout d'un log `[AuthService] Fragment OAuth traité : session établie pour …` pour rendre le succès visible dans la console.
+
+Build Release : 0 erreur. Protocole de retest inchangé : Clear site data → recharge → login Google → console doit afficher `[AuthService] Fragment OAuth traité` → créer un projet. Si échec, coller les lignes `[AuthService]` + headers du POST.
+
 #### 🐛 Cause racine 401/42501 TROUVÉE : `SetSession()` du SDK exige un `refreshToken` non vide — exception avalée par `catch { }` → session jamais restaurée → JWT anon en `Authorization` (2027-01-01 18:20 UTC) — ✅ correctif appliqué
 
 **Enquête décisive (décompilation IL des binaires NuGet `supabase 1.1.1` / `supabase.gotrue 6.0.3` via ilspycmd)** :

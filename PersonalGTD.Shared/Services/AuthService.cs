@@ -347,9 +347,13 @@ public class AuthService
 
             foreach (var part in parts)
             {
-                var kvp = part.Split('=');
+                // Split avec limite 2 : un JWT peut légitimement contenir des caractères
+                // '=' (base64). Split('=') sans limite produirait des morceaux de
+                // longueur != 2 et le token serait SILENCIEusement ignoré → aucune
+                // session → JWT anon en Authorization → 401/42501 (cause racine n°2).
+                var kvp = part.Split('=', 2);
                 if (kvp.Length != 2) continue;
-                
+
                 if (kvp[0] == "access_token") accessToken = kvp[1];
                 if (kvp[0] == "refresh_token") refreshToken = kvp[1];
             }
@@ -357,6 +361,7 @@ public class AuthService
             if (!string.IsNullOrEmpty(accessToken) && !string.IsNullOrEmpty(refreshToken))
             {
                 await _supabase.Auth.SetSession(accessToken, refreshToken);
+                Console.WriteLine($"[AuthService] Fragment OAuth traité : session établie pour {(_supabase.Auth.CurrentUser?.Email ?? "(utilisateur inconnu)")}.");
             }
             else
             {
