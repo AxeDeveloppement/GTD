@@ -138,6 +138,11 @@ public class TaskService : ITaskService
         }
 #endif
         item.OwnerId = _authService.CurrentUserId;
+        // ⚠️ Le SDK envoie explicitement updated_at avec la valeur du modèle C#
+        // (DateTime.MinValue par défaut). Sans trigger BEFORE INSERT côté base,
+        // la ligne serait insérée avec updated_at = 0001-01-01 → exclue par la
+        // sync incrémentale (WHERE updated_at > lastSync) → invisible sans F5.
+        item.UpdatedAt = DateTime.UtcNow;
         await _supabase.From<GtdItem>().Insert(item);
         // Cache local-first : on recharge la collection pour refléter l'ajout.
         await RefreshLocalCacheAsync();

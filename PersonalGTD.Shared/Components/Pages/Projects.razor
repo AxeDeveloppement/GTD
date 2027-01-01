@@ -310,6 +310,7 @@
         errorMessage = null;
         HideForm();
         await LoadProjects();
+        StateHasChanged();
     }
 
     private static string BuildFriendlyError(Exception ex)

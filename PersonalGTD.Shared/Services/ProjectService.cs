@@ -61,6 +61,11 @@ public class ProjectService : IProjectService
     {
         if (_authService.CurrentUserId == null) return;
         project.OwnerId = _authService.CurrentUserId;
+        // ⚠️ Le SDK envoie explicitement updated_at avec la valeur du modèle C#
+        // (DateTime.MinValue par défaut). Sans trigger BEFORE INSERT côté base,
+        // la ligne est insérée avec updated_at = 0001-01-01 → exclue par la
+        // sync incrémentale (WHERE updated_at > lastSync) → invisible sans F5.
+        project.UpdatedAt = DateTime.UtcNow;
         // Ligne de traçabilité : si l'INSERT échoue, le message brut PostgREST
         // seul ne permet pas de savoir QUEL owner_id a été envoyé ni la
         // structure du payload. On dumpe owner_id + session + payload avant

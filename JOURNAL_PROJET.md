@@ -1,5 +1,16 @@
 # 📓 Journal de progression — PersonalGTD
 
+#### 🐛 CAUSE TROUVÉE : « projets/tâches invisibles sans actualisation » — `updated_at` inséré à 0001-01-01 → exclue de la sync incrémentale (2027-01-01 19:32 UTC) — ✅ correctif appliqué
+- **Symptôme (utilisateur)** : « le projet s'enregistre, par contre les projets et les tâches n'apparaissent pas sans actualisation » → l'INSERT Google fonctionne (42501 définitivement clos ✅), mais rien ne s'affiche avant un F5.
+- **Racine** : la migration `20261231000000_sync_updated_at.sql` ne créait que des triggers `BEFORE UPDATE`, aucun `BEFORE INSERT`. Le SDK Supabase C# envoie explicitement la colonne `updated_at` avec la valeur du modèle C# — `GtdProject`/`GtdItem`/`GtdContext` n'ont pas d'initialiseur → `DateTime.MinValue` (0001-01-01) écrase le `DEFAULT now()` de la colonne. Les nouvelles lignes sont donc insérées avec `updated_at = 0001-01-01` → **exclues par la sync incrémentale `WHERE updated_at > lastSync`** du `SyncEngine` → invisibles jusqu'à un rechargement complet.
+- **Correctif client (code)** :
+  - `ProjectService.AddProjectAsync` : `project.UpdatedAt = DateTime.UtcNow;` avant l'INSERT.
+  - `TaskService.AddItemAsync` : idem sur `item.UpdatedAt` (chemin réel, après l'overlay démo).
+  - `ContextService.AddContextAsync` : idem sur `context.UpdatedAt`.
+  - `Projects.razor SaveProject()` : `StateHasChanged()` ajouté après `LoadProjects()` (défensif).
+- **Correctif base (SQL à exécuter)** : nouvelle migration `supabase/migrations/20270101010000_updated_at_insert_triggers.sql` — triggers `BEFORE INSERT` (`tasks_set_updated_at_insert`, `projects_set_updated_at_insert`, `contexts_set_updated_at_insert` réutilisant `set_updated_at()`) + backfill `update … set updated_at = now() where updated_at < '2000-01-01'` sur les 3 tables pour les lignes de test déjà insérées avec l'horodatage fantaisiste.
+- **Vérification** : build Release OK (0 erreur). Attendu : après exécution du SQL + déploiement, un projet/tâche créé apparaît immédiatement sans F5.
+
 #### ✅ QA Playwright sur build 86084a4 : garde-fou session VÉRIFIÉ — zéro POST 401, message explicite ajouté à `BuildFriendlyError` (2027-01-01 19:23 UTC) — ✅ correctif appliqué
 
 Test direct sur le build déployé (`86084a4`, cache purgé) : Accès démo → Projets → Nouveau Projet → « Enregistrer ».

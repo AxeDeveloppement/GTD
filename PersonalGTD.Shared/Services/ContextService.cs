@@ -59,6 +59,11 @@ public class ContextService : IContextService
     {
         if (_authService.CurrentUserId == null) return;
         context.OwnerId = _authService.CurrentUserId;
+        // ⚠️ Le SDK envoie explicitement updated_at avec la valeur du modèle C#
+        // (DateTime.MinValue par défaut). Sans trigger BEFORE INSERT côté base,
+        // la ligne serait insérée avec updated_at = 0001-01-01 → exclue par la
+        // sync incrémentale (WHERE updated_at > lastSync) → invisible sans F5.
+        context.UpdatedAt = DateTime.UtcNow;
         await _supabase.From<GtdContext>().Insert(context);
         await RefreshLocalCacheAsync();
     }
