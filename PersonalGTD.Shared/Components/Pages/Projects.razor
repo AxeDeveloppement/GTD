@@ -315,6 +315,11 @@
     private static string BuildFriendlyError(Exception ex)
     {
         var raw = ex.Message ?? string.Empty;
+        if (ex is InvalidOperationException && raw.Contains("Session", StringComparison.OrdinalIgnoreCase))
+        {
+            // Garde-fou session (ProjectService.EnsureSessionAsync) : message explicite plutôt que générique.
+            return "Session expirée ou absente — reconnectez-vous puis réessayez d'enregistrer.";
+        }
         if (raw.Contains("42501") || raw.Contains("row-level security", StringComparison.OrdinalIgnoreCase))
         {
             return "Enregistrement refusé par la base de données (droits d'accès). Vérifiez que vous êtes bien connecté, puis réessayez.";

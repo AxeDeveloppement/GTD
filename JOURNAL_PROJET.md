@@ -1,5 +1,14 @@
 # 📓 Journal de progression — PersonalGTD
 
+#### ✅ QA Playwright sur build 86084a4 : garde-fou session VÉRIFIÉ — zéro POST 401, message explicite ajouté à `BuildFriendlyError` (2027-01-01 19:23 UTC) — ✅ correctif appliqué
+
+Test direct sur le build déployé (`86084a4`, cache purgé) : Accès démo → Projets → Nouveau Projet → « Enregistrer ».
+- Console : `AddProjectAsync — session=NULL` → `EnsureSessionAsync — aucune session persistée` → `AddProjectAsync ABORT` → `[Projects] SaveProject failed: Session expirée ou absente…`.
+- Réseau : **aucun POST** vers `/rest/v1/projects` émis — les 401 silencieux d'avant ont disparu, le garde-fou coupe proprement.
+- UX : `BuildFriendlyError` ([Projects.razor](PersonalGTD.Shared/Components/Pages/Projects.razor:315)) affichait un message générique ; branche dédiée ajoutée pour l'`InvalidOperationException` du garde-fou → « Session expirée ou absente — reconnectez-vous puis réessayez d'enregistrer. »
+- Rappel : le navigateur QA n'a pas de credentials Google — le test définitif du chemin Google (INSERT réel) reste à faire côté utilisateur (Ctrl+Maj+R → connexion Google → créer un projet).
+- Piste confirmée pour « premier passage ne charge pas » : les logs capturent des erreurs SRI (`Failed to find a valid digest in the 'integrity' attribute` sur les `.wasm`) quand le cache sert un `blazor.boot.json` périmé → l'app ne démarre pas sans purge de cache. Stratégie de cache à revoir (phase 5, ou avant si l'utilisateur confirme).
+
 #### 🧪 QA Playwright autonome : POST `/rest/v1/projects` en **401** (clé anon en Authorization) reproduit en mode démo → garde-fou session ajouté dans `AddProjectAsync` (2027-01-01 19:16 UTC) — ✅ correctif appliqué
 
 **Test direct de la PWA déployée** (`3ae41d2`) avec Playwright : page Publique → Accès démo → Projets → Nouveau Projet → Enregistrer.
