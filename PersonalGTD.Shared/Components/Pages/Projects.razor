@@ -42,6 +42,12 @@
                     <label>Couleur</label>
                     <input type="color" @bind="projectModel.Color" />
                 </div>
+                @if (!string.IsNullOrEmpty(errorMessage))
+                {
+                    <div class="form-error">
+                        ⚠️ @errorMessage
+                    </div>
+                }
                 <div class="form-actions">
                     <button class="btn-secondary" @onclick="HideForm">Annuler</button>
                     <button class="btn-primary" @onclick="SaveProject">Enregistrer</button>
@@ -187,6 +193,7 @@
     private bool showForm = false;
     private GtdProject projectModel = new GtdProject { Color = "#4f46e5" };
     private GtdProject? editingProject = null;
+    private string? errorMessage;
 
     // Sub-view state
     private GtdProject? selectedProject = null;
@@ -254,6 +261,7 @@
     {
         showForm = false;
         editingProject = null;
+        errorMessage = null;
     }
 
     private void EditProject(GtdProject project)
@@ -276,17 +284,43 @@
     {
         if (string.IsNullOrWhiteSpace(projectModel.Name)) return;
 
-        if (editingProject == null)
+        try
         {
-            await ProjectService.AddProjectAsync(projectModel);
+            if (editingProject == null)
+            {
+                await ProjectService.AddProjectAsync(projectModel);
+            }
+            else
+            {
+                await ProjectService.UpdateProjectAsync(projectModel);
+            }
         }
-        else
+        catch (Exception ex)
         {
-            await ProjectService.UpdateProjectAsync(projectModel);
+            // Ne jamais laisser remonter l'exception : elle ferait planter
+            // le rendu de la page (erreur critique Blazor). On affiche un
+            // message clair dans le formulaire à la place.
+            errorMessage = BuildFriendlyError(ex);
+            return;
         }
 
+        errorMessage = null;
         HideForm();
         await LoadProjects();
+    }
+
+    private static string BuildFriendlyError(Exception ex)
+    {
+        var raw = ex.Message ?? string.Empty;
+        if (raw.Contains("42501") || raw.Contains("row-level security", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Enregistrement refusé par la base de données (droits d'accès). Vérifiez que vous êtes bien connecté, puis réessayez.";
+        }
+        if (raw.Contains("Failed to fetch", StringComparison.OrdinalIgnoreCase) || raw.Contains("network", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Connexion internet indisponible. Votre travail sera conservé localement et synchronisé plus tard.";
+        }
+        return "L'enregistrement a échoué. Réessayez dans un instant.";
     }
 
     private async Task SetProjectStatus(GtdProject project, GtdStatus status)

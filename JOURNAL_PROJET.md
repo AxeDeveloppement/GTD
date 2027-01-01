@@ -1,6 +1,21 @@
 # 📓 Journal de progression — PersonalGTD
 
-#### 📌 Backlog strategic — « cloud personnel » : stockage dédié à l'utilisateur en option (2026-12-31 18:54 UTC) — NOTÉ, à planifier
+#### 🚨 RLS bloquante sur la vitrine publique — liste blanche `allowed_users` abandonnée (2027-01-01 16:43 UTC) — ✅ migration SQL prête, exécution utilisateur requise
+
+**Symptôme signalé par l'utilisateur** sur https://axedeveloppement.github.io/GTD/ : création d'un projet refusée → `PostgrestException 42501 « new row violates row-level security policy for table "projects" »` dans [`ProjectService.AddProjectAsync()`](PersonalGTD.Shared/Services/ProjectService.cs:58) ← `Projects.SaveProject()`.
+
+**Diagnostic** : les politiques RLS héritées de « l'option B » ([`20261228190722_rls_owner.sql`](supabase/migrations/20261228190722_rls_owner.sql)) exigeaient `owner_id = auth.uid()` **ET** l'appartenance à `public.allowed_users` (liste blanche de 2 emails Gmail historiques). Le compte Microsoft personnel de l'utilisateur n'y figure pas → tout INSERT est rejeté. Même blocage pour tasks, contexts et review_state. La liste blanche (conçue avant l'auth publique) est en conflit avec l'objectif « vitrine publique ».
+
+**Décision utilisateur (validée)** : **ouvrir l'app à tous** — supprimer le garde-fou `allowed_users`, ne garder que `owner_id = auth.uid()` (modèle standard Supabase multi-utilisateurs : chacun ne voit/modifie que SES données). Table `allowed_users` laissée en place (orpheline, inoffensive).
+
+**Correctifs livrés** :
+1. Migration [`20270101000000_open_signup_owner_only.sql`](supabase/migrations/20270101000000_open_signup_owner_only.sql) : réécrit les 16 politiques (tasks/projects/contexts/review_state × select/insert/update/delete) en `owner_id = auth.uid()` seul. **Idempotente. À exécuter par l'utilisateur dans le SQL Editor Supabase** (ou via `supabase db push`).
+2. [`Projects.razor`](PersonalGTD.Shared/Components/Pages/Projects.razor) : `SaveProject()` capturait AUCUNE exception → le PostgrestException faisait planter le rendu Blazor (« Unhandled exception » dans la console). Maintenant : try/catch + champ `errorMessage` affiché dans le formulaire + helper `BuildFriendlyError()` (message dédié refus RLS / réseau HS / générique). `HideForm()` réinitialise l'erreur.
+3. [`app.css`](PersonalGTD.Shared/wwwroot/css/app.css:301) : nouvelle classe `.form-error` (bandeau rouge inline) + variante thème clair via `html[data-theme="light"]`.
+
+Build Release : 0 erreur. **Reste** : exécuter la migration côté Supabase (action utilisateur), puis retest création projet sur la version déployée après nouveau déploiement. À noter : d'autres pages (Home, Inbox via FabCapture, Contexts…) appellent aussi les services sans try/catch — même pattern à répliquer si besoin (phase 4 outbox/offline).
+
+#### 📌 Backlog strategic — « cloud personnel » : BDD 100 % locale + sauvegardes vers le cloud de l'utilisateur (2026-12-31 18:54 UTC, clarifié 2027-01-01) — NOTÉ, à planifier
 
 **Demande utilisateur** : intégrer un **réglage permettant à l'utilisateur de basculer de la base Supabase partagée** (celle de l'app, hébergée par le fournisseur de l'app) **vers un stockage cloud qui lui est propre** s'il ne veut plus dépendre du fournisseur de l'app. Objectif : souveraineté des données / anti-lock-in — argument commercial fort pour la vitrine Axe Développement.
 
@@ -11,7 +26,9 @@
 
 **Impact code estimé** : abstraction de la config Supabase (déjà centralisée dans [`SupabaseConfig`](PersonalGTD.Shared/SupabaseConfig.cs)) + écran de réglage + procédure d'export/import. À planifier APRÈS les phases 4–6 du plan en cours (ne pas casser l'échéance du plan validé).
 
-**Décision en attente** : valider la piste avec l'utilisateur (probablement 1 + 2 combinés) avant de coder.
+**CLARIFICATION utilisateur (2027-01-01)** : « Je ne souhaite PAS que l'utilisateur moyen choisisse de créer une BDD Supabase. Mais qu'il puisse choisir de porter la BDD de son app 100 % locale avec des **sauvegardes sur son propre cloud** pour lui permettre d'utiliser son appli sur n'importe quel périphérique. » → La piste 1 (projet Supabase personnel) est ÉCARTÉE. Direction retenue : **local-first (déjà en place : IndexedDB `gtd_local`) + mécanisme de sauvegarde/synchronisation multi-appareils vers le cloud choisi par l'utilisateur** (fichiers exportés vers son Drive/Nextcloud/Dropbox, ou serveur personnalisé). MVP réaliste : export/import JSON + champ « serveur personnalisé ». À replanifier en architect mode après les phases 4–6.
+
+~~Décision en attente~~ → **clarification reçue** (voir ci-dessus).
 
 #### 📌 Consigne en attente — accès aux comptes pros Entra (2026-12-31 18:52 UTC)
 
