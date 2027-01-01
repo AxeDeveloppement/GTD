@@ -21,7 +21,19 @@
     justify-content: center;
     box-shadow: var(--lumina-glow);
     cursor: pointer;
+    /* touch-action : autorisé → le drag JS reçoit les pointer events sans
+       scroll de la page ; le tap simple reste un clic Blazor normal. */
+    touch-action: none;
     transition: transform 0.2s, box-shadow 0.2s, background 0.3s;
+}
+
+/* Drag en cours (mobile) : feedback visuel + pas de transition pour suivre
+   le doigt sans latence. */
+.fab-button.fab-dragging {
+    transition: none;
+    transform: scale(1.08);
+    opacity: 0.85;
+    cursor: grabbing;
 }
 
 .fab-button:hover {
@@ -224,6 +236,12 @@
     .fab-container {
         bottom: 1rem;
         right: 1rem;
+    }
+
+    /* Marge basse suffisante pour ne jamais couvrir la dernière carte de la
+       liste (boutons de suppression inclus) : ~56px FAB + 24px de respiration. */
+    main, .content, .page-content {
+        scroll-padding-bottom: 110px;
     }
 
     .fab-input-panel {

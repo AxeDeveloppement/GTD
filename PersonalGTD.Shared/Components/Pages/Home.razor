@@ -124,10 +124,17 @@
     private bool showProcessor;
 
     // Mobile : la capture est repliée par défaut (champ + bouton « + » seulement)
-    // pour ne pas masquer la liste ; les sélecteurs contexte/projet restent
-    // accessibles via la petite flèche. Desktop : inchangé (toujours déplié).
-    private bool captureExpanded = true;
-    private bool isMobile;
+    // pour favoriser la consultation des tâches ; les sélecteurs contexte/projet
+    // restent accessibles via la petite flèche. Desktop : inchangé (déplié).
+    // ⚠️ Détection immédiate via OSDescription (host MAUI Android/iOS) pour que
+    // le PREMIER rendu soit déjà replié sur mobile, sans attendre le JS interop.
+    private static readonly bool DeviceIsMobile =
+        System.Runtime.InteropServices.RuntimeInformation.OSDescription
+            .Contains("android", StringComparison.OrdinalIgnoreCase)
+        || System.Runtime.InteropServices.RuntimeInformation.OSDescription
+            .Contains("ios", StringComparison.OrdinalIgnoreCase);
+    private bool isMobile = DeviceIsMobile;
+    private bool captureExpanded = !DeviceIsMobile;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

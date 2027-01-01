@@ -27,7 +27,7 @@
    listes périmées (ex. projets/tâches créées absentes) jusqu'à un rechargement
    forcé. On incrémente la version : l'activate supprime tous les caches
    antérieurs (gtd-pwa-v1..v5) et la 1re visite repart propre. */
-const CACHE_VERSION = 'gtd-pwa-v6';
+const CACHE_VERSION = 'gtd-pwa-v7';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
