@@ -189,35 +189,66 @@ public class AuthService
                     var session = JsonSerializer.Deserialize<Session>(savedSessionJson, options);
                     if (session != null && !string.IsNullOrEmpty(session.AccessToken))
                     {
-                        await _supabase.Auth.SetSession(session.AccessToken, session.RefreshToken ?? "");
-
-                        // Garde anti-token-périmé : si le JWT restauré est expiré (ou
-                        // sans claim exp — cas du JWT anon mal restauré), tenter un
-                        // refresh explicite. Si le refresh échoue, PURGER la session
-                        // corrompue : sinon l'app reste « connectée » en UI tout en
-                        // envoyant un JWT invalide → 401/42501 sur tous les appels REST.
-                        if (IsTokenExpired(session.AccessToken))
+                        // ⚠️ SetSession du SDK (gotrue-csharp 6.0.3) LÈVE une exception si
+                        // accessToken OU refreshToken est vide (ou si le JWT est invalide).
+                        // Sans refreshToken (ex. session restaurée d'un JSON incomplet), un
+                        // simple catch { } tuait silencieusement la restauration : CurrentSession
+                        // restait null → le SDK envoyait la clé anon en Authorization →
+                        // 401/42501 sur toutes les écritures. On purge donc la session
+                        // non-restaurable ET l'identité associée pour repartir proprement.
+                        if (string.IsNullOrEmpty(session.RefreshToken))
                         {
-                            Console.WriteLine("[AuthService] Session restaurée expirée — tentative de refresh...");
-                            try
+                            Console.WriteLine("[AuthService] Session restaurée sans refreshToken — impossible à restaurer, purge.");
+                            try { await _sessionStorage.RemoveItemAsync("supabase_session"); } catch { }
+                            try { await _sessionStorage.RemoveItemAsync("gtd_user_id"); } catch { }
+                            try { await _sessionStorage.RemoveItemAsync("gtd_user"); } catch { }
+                        }
+                        else
+                        {
+                            await _supabase.Auth.SetSession(session.AccessToken, session.RefreshToken);
+
+                            // Garde anti-token-périmé : si le JWT restauré est expiré (ou
+                            // sans claim exp — cas du JWT anon mal restauré), tenter un
+                            // refresh explicite. Si le refresh échoue, PURGER la session
+                            // corrompue : sinon l'app reste « connectée » en UI tout en
+                            // envoyant un JWT invalide → 401/42501 sur tous les appels REST.
+                            if (IsTokenExpired(session.AccessToken))
                             {
-                                var refreshed = await _supabase.Auth.RefreshSession();
-                                Console.WriteLine("[AuthService] Refresh session réussi.");
-                                if (refreshed != null)
+                                Console.WriteLine("[AuthService] Session restaurée expirée — tentative de refresh...");
+                                try
                                 {
-                                    var freshJson = JsonSerializer.Serialize(refreshed);
-                                    try { await _sessionStorage.SetItemAsync("supabase_session", freshJson); } catch { }
+                                    var refreshed = await _supabase.Auth.RefreshSession();
+                                    Console.WriteLine("[AuthService] Refresh session réussi.");
+                                    if (refreshed != null)
+                                    {
+                                        var freshJson = JsonSerializer.Serialize(refreshed);
+                                        try { await _sessionStorage.SetItemAsync("supabase_session", freshJson); } catch { }
+                                    }
                                 }
-                            }
-                            catch (Exception refreshEx)
-                            {
-                                Console.WriteLine($"[AuthService] Refresh échoué ({refreshEx.Message}) — purge de la session corrompue, reconnexion requise.");
-                                try { await _sessionStorage.RemoveItemAsync("supabase_session"); } catch { }
-                                try { await _supabase.Auth.SignOut(); } catch { }
+                                catch (Exception refreshEx)
+                                {
+                                    Console.WriteLine($"[AuthService] Refresh échoué ({refreshEx.Message}) — purge de la session corrompue, reconnexion requise.");
+                                    try { await _sessionStorage.RemoveItemAsync("supabase_session"); } catch { }
+                                    try { await _supabase.Auth.SignOut(); } catch { }
+                                }
                             }
                         }
                     }
-                } catch { }
+                }
+                catch (Exception restoreEx)
+                {
+                    // Ne jamais avaler l'erreur silencieusement : une session non
+                    // restaurable (JWT invalide, SetSession en exception) doit être
+                    // PURGÉE, sinon l'UI peut rester « connectée » via gtd_user_id
+                    // alors que le SDK n'a aucune session → JWT anon en Authorization.
+                    Console.WriteLine($"[AuthService] Restauration de session échouée ({restoreEx.Message}) — purge de la session stockée.");
+                    try { await _sessionStorage.RemoveItemAsync("supabase_session"); } catch { }
+                    try { await _sessionStorage.RemoveItemAsync("gtd_user_id"); } catch { }
+                    try { await _sessionStorage.RemoveItemAsync("gtd_user"); } catch { }
+                    try { await _supabase.Auth.SignOut(); } catch { }
+                    CurrentUserId = null;
+                    CurrentUser = null;
+                }
             }
 
             // 4. Vérification finale — supprimé le Task.Delay(300) qui ralentissait le démarrage Android
@@ -323,9 +354,17 @@ public class AuthService
                 if (kvp[0] == "refresh_token") refreshToken = kvp[1];
             }
 
-            if (!string.IsNullOrEmpty(accessToken))
+            if (!string.IsNullOrEmpty(accessToken) && !string.IsNullOrEmpty(refreshToken))
             {
-                await _supabase.Auth.SetSession(accessToken, refreshToken ?? "");
+                await _supabase.Auth.SetSession(accessToken, refreshToken);
+            }
+            else
+            {
+                // Le SetSession du SDK exige accessToken ET refreshToken non vides.
+                // Si l'un manque, la session OAuth serait jetée silencieusement →
+                // le SDK repartirait sans session et enverrait le JWT anon en
+                // Authorization (401/42501). On loggue explicitement.
+                Console.WriteLine($"[AuthService] Fragment OAuth ignoré : accessToken={(string.IsNullOrEmpty(accessToken) ? "manquant" : "ok")}, refreshToken={(string.IsNullOrEmpty(refreshToken) ? "manquant" : "ok")} — reconnexion nécessaire.");
             }
         }
         catch (Exception ex)

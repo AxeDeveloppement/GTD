@@ -1,5 +1,20 @@
 # 📓 Journal de progression — PersonalGTD
 
+#### 🐛 Cause racine 401/42501 TROUVÉE : `SetSession()` du SDK exige un `refreshToken` non vide — exception avalée par `catch { }` → session jamais restaurée → JWT anon en `Authorization` (2027-01-01 18:20 UTC) — ✅ correctif appliqué
+
+**Enquête décisive (décompilation IL des binaires NuGet `supabase 1.1.1` / `supabase.gotrue 6.0.3` via ilspycmd)** :
+
+1. **Comportement natif du SDK confirmé** : `Supabase.Client.GetAuthHeaders()` fait `Authorization = "Bearer " + (CurrentSession?.AccessToken ?? _supabaseKey)`. Autrement dit, **dès qu'il n'y a pas de session active, le SDK envoie la clé anon en `Authorization`** — exactement le symptôme observé dans le panneau Réseau de l'utilisateur (apikey ≡ authorization, `role: anon`, valide jusqu'en 2036 donc « non expiré »). Le 401/42501 n'est donc PAS un problème de RLS ni de contamination : c'est la signature d'une **session utilisateur absente**.
+2. **Pourquoi la session n'était jamais restaurée** : `Session.SetSession(accessToken, refreshToken, …)` du gotrue-csharp 6.0.3 **lève une `GotrueException` si `accessToken` OU `refreshToken` est vide**. Or [`AuthService.InitializeAsync()`](PersonalGTD.Shared/Services/AuthService.cs:184) appelait `SetSession(session.AccessToken, session.RefreshToken ?? "")` enveloppé dans un `catch { }` silencieux : toute session persistée sans refreshToken (JSON incomplet, sérialisation partielle) était jetée sans trace → `CurrentSession` restait `null` → fallback anon. Même défaut dans [`ProcessHashFragment()`](PersonalGTD.Shared/Services/AuthService.cs:338) (`refreshToken ?? ""`) : un fragment OAuth sans refresh_token (ou mal découpé par `Split('=')` sur un JWT base64…) aurait été silencieusement ignoré.
+3. **Pistes écartées** : `WebSessionStorage` utilise bien `localStorage` (cohérent avec `AuthCallback.razor` et le script `index.html`) ; pipeline vert sur `3650d18` (vérifié via `gh run list`, 17:33 UTC) ; RLS owner-only vérifiée.
+
+**Correctifs** ([`AuthService.cs`](PersonalGTD.Shared/Services/AuthService.cs)) :
+1. `InitializeAsync()` : si la session persistée n'a **pas de `refreshToken`** → purge immédiate de `supabase_session` + `gtd_user_id` + `gtd_user` (plus de session fantôme possible).
+2. Le `catch { }` muet autour de la restauration devient `catch (Exception restoreEx)` : log du message exact + **purge complète** (session + identité + `SignOut()`) + `CurrentUserId/CurrentUser = null`. Fini les échecs silencieux.
+3. `ProcessHashFragment()` : n'appelle `SetSession` que si accessToken **et** refreshToken sont présents ; sinon log explicite `[AuthService] Fragment OAuth ignoré : …` au lieu d'échouer dans le vide.
+
+Build Release : 0 erreur. **Protocole de retest** : Clear site data → recharge → connexion Google → vérifier dans la console les logs `[AuthService]` puis créer un projet. Le JWT attendu dans `Authorization` a maintenant un claim `sub`/`email` (rôle `authenticated`, pas `anon`).
+
 #### 🐛 Contamination croisée démo ↔ Google dans `gtd_user_id` — owner_id fantaisiste → 42501 (2027-01-01 17:33 UTC) — ✅ correctif appliqué
 
 **Nouvel indice utilisateur** : « le comportement n'est pas le même en fonction que je sois connecté en demo ou via mon compte Google ».
