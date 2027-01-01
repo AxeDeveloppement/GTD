@@ -1,6 +1,19 @@
 # 📓 Journal de progression — PersonalGTD
 
-#### 🚨 RLS bloquante sur la vitrine publique — liste blanche `allowed_users` abandonnée (2027-01-01 16:43 UTC) — ✅ migration SQL prête, exécution utilisateur requise
+#### 🐛 401/42501 persistant après correctif RLS — JWT `anon` contaminé la session utilisateur, purge auto ajoutée (2027-01-01 17:23 UTC) — ✅ correctif appliqué, déploiement en attente
+
+**Contexte** : la migration owner-only a été exécutée et vérifiée (`pg_policy` confirme `projects_*` = `owner_id = auth.uid()` seul). Pourtant la création de projet échouait toujours sur la version déployée.
+
+**Diagnostic décisif (en-têtes réseau F12 de l'utilisateur)** : la requête `POST /rest/v1/projects` renvoyait `401` avec en-tête de réponse `proxy-status: PostgREST; error=42501`, et surtout : **le header `Authorization: Bearer …` envoyé était le JWT `anon`** (`role: anon`, décodé base64 : `{"iss":"supabase","ref":"jbolffzgbwqystewrxng","role":"anon",…}` — identique à l'`apikey`). PostgREST refuse ce token pour une écriture (pas d'utilisateur → `auth.uid()` null → 42501) d'où le 401. Aucune requête `auth/v1/token` (refresh) au démarrage : la session « restaurée » était en fait une session anon.
+
+**Cause racine** : dans [`AuthService.InitializeAsync()`](PersonalGTD.Shared/Services/AuthService.cs:109), la session persistée est désérialisée puis `SetSession()` est appelé sans contrôle — un JWT anon (déposant accidentel dans `supabase_session`, ou contamination via l'ordre d'initialisation du client) passait inaperçu car tous les `catch { }` étaient silencieux. L'UI affichait « connecté » (grâce à `gtd_user_id` restauré) alors que le client émettait le token anon.
+
+**Correctif** ([`AuthService.cs`](PersonalGTD.Shared/Services/AuthService.cs:175)) : après restauration de la session, nouveau helper `IsTokenExpired(accessToken)` décode le payload base64url du JWT et retourne true si : payload illisible, **`role = "anon"`**, absence du claim `exp`, ou expiration < 60 s. Si le token restauré est invalide → `Auth.RefreshSession()` explicite ; si le refresh échoue → **purge** (`RemoveItemAsync("supabase_session")` + `SignOut()`) pour forcer une reconnexion propre au lieu d'une session fantôme. Logs `[AuthService]` sur chaque branche.
+
+Build Release : 0 erreur. **Reste** : patienter la fin du pipeline GitHub Pages, puis logout/login + purge SW (`Application → Service Workers → Unregister` + Ctrl+Shift+R) avant retest.
+
+#### 🚨 RLS bloquante sur la vitrine publique — liste blanche `allowed_users` abandonnée (2027-01-01 16:43 UTC) — ✅ migration SQL exécutée et vérifiée
+
 
 **Symptôme signalé par l'utilisateur** sur https://axedeveloppement.github.io/GTD/ : création d'un projet refusée → `PostgrestException 42501 « new row violates row-level security policy for table "projects" »` dans [`ProjectService.AddProjectAsync()`](PersonalGTD.Shared/Services/ProjectService.cs:58) ← `Projects.SaveProject()`.
 

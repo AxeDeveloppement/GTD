@@ -173,6 +173,32 @@ public class AuthService
                     if (session != null && !string.IsNullOrEmpty(session.AccessToken))
                     {
                         await _supabase.Auth.SetSession(session.AccessToken, session.RefreshToken ?? "");
+
+                        // Garde anti-token-périmé : si le JWT restauré est expiré (ou
+                        // sans claim exp — cas du JWT anon mal restauré), tenter un
+                        // refresh explicite. Si le refresh échoue, PURGER la session
+                        // corrompue : sinon l'app reste « connectée » en UI tout en
+                        // envoyant un JWT invalide → 401/42501 sur tous les appels REST.
+                        if (IsTokenExpired(session.AccessToken))
+                        {
+                            Console.WriteLine("[AuthService] Session restaurée expirée — tentative de refresh...");
+                            try
+                            {
+                                var refreshed = await _supabase.Auth.RefreshSession();
+                                Console.WriteLine("[AuthService] Refresh session réussi.");
+                                if (refreshed != null)
+                                {
+                                    var freshJson = JsonSerializer.Serialize(refreshed);
+                                    try { await _sessionStorage.SetItemAsync("supabase_session", freshJson); } catch { }
+                                }
+                            }
+                            catch (Exception refreshEx)
+                            {
+                                Console.WriteLine($"[AuthService] Refresh échoué ({refreshEx.Message}) — purge de la session corrompue, reconnexion requise.");
+                                try { await _sessionStorage.RemoveItemAsync("supabase_session"); } catch { }
+                                try { await _supabase.Auth.SignOut(); } catch { }
+                            }
+                        }
                     }
                 } catch { }
             }
@@ -211,6 +237,53 @@ public class AuthService
         {
             IsInitialized = true;
             NotifyAuthenticationStateChanged();
+        }
+    }
+
+    /// <summary>
+    /// Décode le claim « exp » d'un JWT (base64url) et renvoie true si le token est
+    /// expiré ou si le payload est illisible (cas d'un JWT anon non-utilisable par
+    /// PostgREST en tant qu'utilisateur).
+    /// </summary>
+    private static bool IsTokenExpired(string accessToken)
+    {
+        try
+        {
+            var parts = accessToken.Split('.');
+            if (parts.Length != 3) return true;
+
+            var payload = parts[1].Replace('-', '+').Replace('_', '/');
+            switch (payload.Length % 4)
+            {
+                case 2: payload += "=="; break;
+                case 3: payload += "="; break;
+            }
+            var json = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(payload));
+            using var doc = JsonDocument.Parse(json);
+
+            // Un JWT « anon » (role=anon) n'est jamais un token utilisateur : toujours invalide.
+            if (doc.RootElement.TryGetProperty("role", out var role) &&
+                role.ValueKind == JsonValueKind.String &&
+                role.GetString() == "anon")
+            {
+                return true;
+            }
+
+            if (!doc.RootElement.TryGetProperty("exp", out var exp) ||
+                exp.ValueKind != JsonValueKind.Number)
+            {
+                return true;
+            }
+
+            var expSeconds = exp.GetInt64();
+            var expUtc = DateTimeOffset.FromUnixTimeSeconds(expSeconds);
+            // Marge de 60 s : préférer rafraîchir un peu avant l'expiration réelle.
+            return expUtc <= DateTimeOffset.UtcNow.AddSeconds(60);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[AuthService] IsTokenExpired — impossible de décoder le JWT: {ex.Message}");
+            return true;
         }
     }
 
