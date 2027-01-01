@@ -126,10 +126,15 @@ public class SyncEngine
 
             await _store.SaveProjectsBulkAsync(ns, merged);
             await _store.SetMetaAsync(ns, new SyncMeta { LastSync = DateTime.UtcNow });
+            Console.WriteLine($"[SyncEngine] GetProjectsAsync OK — {models.Count} reçues depuis la base, {merged.Count} fusionnées (userId={userId.Value})");
             return merged;
         }
-        catch
+        catch (Exception syncEx)
         {
+            // Ne plus avaler l'erreur silencieusement : le « premier passage vide,
+            // actualiser nécessaire » vient très probablement d'ici (requête projetée
+            // avant l'établissement complet de la session). Trace console + repli cache.
+            Console.WriteLine($"[SyncEngine] GetProjectsAsync ÉCHEC ({syncEx.GetType().Name}: {syncEx.Message}) — repli sur le cache local pour userId={userId.Value}");
             var cached = await _local.LoadProjectsAsync(userId.Value);
             return cached;
         }

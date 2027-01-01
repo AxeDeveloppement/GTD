@@ -1,5 +1,18 @@
 # 📓 Journal de progression — PersonalGTD
 
+#### 🔎 42501 projet : politiques RLS vérifiées PARFAITES en base → cause repositionnée côté client, traçabilité ajoutée (2027-01-01 19:01 UTC) — 🔎 diagnostic déployé
+
+**Résultat du diagnostic SQL utilisateur** : `pg_policies` montre des politiques **byte-perfaites** sur les 3 tables (`projects_insert` → `with check (owner_id = auth.uid())`, idem `tasks_insert`/`contexts_insert`, aucune trace de `allowed_users` dans les politiques) et RLS active (`relrowsecurity = true`). La migration `20270101000000` est bien appliquée. **La piste « politique divergente en base » est fermée** — [`supabase/fix_rls_projects.sql`](supabase/fix_rls_projects.sql) n'est pas nécessaire.
+
+**Nouvelle hypothèse dominante** (cohérente avec les deux symptômes : 42501 projet + « premier passage ne charge pas, actualiser nécessaire ») : au moment du clic sur « Enregistrer », la session/restaurations n'est pas encore aboutie côté client — soit `CurrentUserId` obsolète/null envoyé en `owner_id`, soit requêtes sync projetées trop tôt. Le `catch { }` silencieux de [`SyncEngine.GetProjectsAsync()`](PersonalGTD.Shared/Services/SyncEngine.cs:94) masquait la cause du premier symptôme.
+
+**Livrables** :
+- [`supabase/diagnostic_projects_insert.sql`](supabase/diagnostic_projects_insert.sql) : INSERT jeton côté serveur avec `auth.uid()` réel + structure/contraintes de `public.projects` — tranche contrainte de table vs client.
+- [`ProjectService.AddProjectAsync()`](PersonalGTD.Shared/Services/ProjectService.cs:58) : log console du payload (`OwnerId`, `CurrentUserId`, session présente/NULL, JSON complet du projet) + log d'échec typé avant re-throw.
+- [`SyncEngine.GetProjectsAsync()`](PersonalGTD.Shared/Services/SyncEngine.cs:94) : log de succès (comptes reçues/fusionnées) et log d'échec typé au lieu du `catch { }` aveugle.
+
+Build Release : 0 erreur. Retest attendu : connexion Google → créer un projet → coller les lignes `[ProjectService]`, `[SyncEngine]` et `[Projects]` de la console.
+
 #### 🎯 42501 résiduel ISOLÉ sur la table `projects` côté base — scripts diagnostic + correctif RLS fournis à exécuter dans le SQL Editor Supabase (2027-01-01 18:54 UTC) — 🔎 en attente d'exécution utilisateur
 
 **Retest utilisateur après `dd5612a` — BREAKTHROUGH partiel** : stockage vidé, connexion Google fonctionne, **l'ajout de TÂCHE fonctionne** (session confirmée : les correctifs `fd47e88` + `a4e7444` tournent bien). Le mode démo charge tout. Deux anomalies résiduelles :

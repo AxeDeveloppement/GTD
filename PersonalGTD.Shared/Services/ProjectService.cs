@@ -59,8 +59,27 @@ public class ProjectService : IProjectService
     {
         if (_authService.CurrentUserId == null) return;
         project.OwnerId = _authService.CurrentUserId;
-        await _supabase.From<GtdProject>().Insert(project);
+        // Ligne de traçabilité : si l'INSERT échoue en 42501, le message brut
+        // PostgREST seul ne permet pas de savoir QUEL owner_id a été envoyé ni
+        // la structure du payload. On dumpe owner_id + session + payload avant
+        // l'appel (visible dans la console du navigateur, aucun secret).
+        Console.WriteLine($"[ProjectService] AddProjectAsync — OwnerId={project.OwnerId} CurrentUserId={_authService.CurrentUserId} session={(sessionIsPresent() ? "présente" : "NULL")} payload={System.Text.Json.JsonSerializer.Serialize(project)}");
+        try
+        {
+            await _supabase.From<GtdProject>().Insert(project);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[ProjectService] AddProjectAsync ÉCHEC — {ex.GetType().Name}: {ex.Message}");
+            throw;
+        }
         await RefreshLocalCacheAsync();
+    }
+
+    private bool sessionIsPresent()
+    {
+        try { return _supabase.Auth.CurrentSession != null; }
+        catch { return false; }
     }
 
     public async Task UpdateProjectAsync(GtdProject project)
