@@ -35,10 +35,12 @@ order by tablename, cmd, policyname;
 select
     conrelid::regclass as table_name,
     conname,
-    pg_get_constraintid(oid) as constraint_id,
+    pg_get_constraintdef(oid) as definition,
     case contype
         when 'c' then 'CHECK'
         when 'n' then 'NOT NULL'
+        when 'p' then 'PRIMARY KEY'
+        when 'u' then 'UNIQUE'
         else contype::text
     end as type
 from pg_constraint
