@@ -1,5 +1,13 @@
 # 📓 Journal de progression — PersonalGTD
 
+#### 🚨 INCIDENT « l'application ne se charge plus » — CAUSE RACINE : SRI integrity × cache PWA périmé — SW v9 `/_framework/` network-first (2027-01-01 21:20 UTC) — ✅ corrigé et vérifié en prod
+- **Symptôme utilisateur** : après le redéploiement du renommage, l'application ne se charge plus (écran blanc / page de connexion absente).
+- **Diagnostic** : console navigateur → 25 erreurs `Failed to find a valid digest in the 'integrity' attribute` sur tous les `_framework/*.wasm` (System.Linq, PersonalGTD.Web, System.Text.Json, PersonalGTD.Shared) → « Error: Failed to start platform » → Blazor ne démarre jamais.
+- **Cause racine** : .NET 10 emballe un attribut `integrity` SRI (SHA-256) dans le loader pour chaque `.wasm`. Le SW servait `/_framework/` en **cache-first** → après un redéploiement, mélange de loader récent + .wasm périmés en cache (ou inversement) → digest invalide → Chromium bloque chaque .wasm.
+- **Preuve serveur cohérent** : `curl .../PersonalGTD.Web.wasm | openssl dgst -sha256 -binary | base64` = `8YYe/1OMf63RRKShoX6Qb7D7z5U7/xPzfUgUgOS9zC4=` = exactement le haché que le navigateur calcule → les fichiers servis sont cohérents ; le blocage vient uniquement des caches clients périmés sous l'ancien SW.
+- **Correctif (`sw.js`, commit e235264)** : `/_framework/` sort du cache-first → sa propre branche **network-first** (`fetch` puis repli cache) ; `CACHE_VERSION` v8 → **v9** (l'activate purge tous les caches v1..v8).
+- **Vérification post-déploiement** (pipeline 53198962203 SUCCESS) : après purge des caches + réenregistrement du SW dans le profil de test : 0 erreur console, Blazor démarre (« 🟢 Application prête »), page de connexion rendue, SW v9 activé, caches `gtd-pwa-v9-shell` / `gtd-pwa-v9-assets` recréés, manifest servi avec « Mon organiseur ».
+
 #### 🏷️ Renommage « Mon organiseur » + manifest toujours réseau-d'abord + SW v8 (2027-01-01 20:50 UTC) — ✅ implémenté
 - **Demande utilisateur** : l'app installée s'appelle « GTD » → vouloir « Mon organiseur » au moment de l'installation ; et question sur le délai de propagation des correctifs au relancement.
 - **`manifest.webmanifest`** : `name` → « Mon organiseur », `short_name` → « Mon organiseur » (c'est ce nom que l'OS affiche à l'installation PWA).
