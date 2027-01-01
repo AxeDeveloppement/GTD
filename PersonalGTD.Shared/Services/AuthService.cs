@@ -283,6 +283,20 @@ public class AuthService
         }
         finally
         {
+            // Journal de bord obligatoire : sans lui, un échec de restauration est
+            // invisible à distance (l'utilisateur ne voit que le 401). On dumpe
+            // l'état du SDK ET du storage pour diagnostiquer sans DevTools.
+            try
+            {
+                var session = _supabase.Auth.CurrentSession;
+                var saved = await _sessionStorage.GetItemAsync("supabase_session");
+                var savedUserId = await _sessionStorage.GetItemAsync("gtd_user_id");
+                Console.WriteLine($"[AuthService] InitializeAsync terminé — CurrentSession={(session == null ? "NULL" : "présente")} user={(session?.User?.Email ?? "(inconnu)")} CurrentUserId={CurrentUserId?.ToString() ?? "null"} supabase_session={(string.IsNullOrEmpty(saved) ? "absent" : "présent (" + saved.Length + " octets)")} gtd_user_id={(string.IsNullOrEmpty(savedUserId) ? "absent" : savedUserId)}");
+            }
+            catch (Exception logEx)
+            {
+                Console.WriteLine($"[AuthService] Journal de bord impossible : {logEx.Message}");
+            }
             IsInitialized = true;
             NotifyAuthenticationStateChanged();
         }

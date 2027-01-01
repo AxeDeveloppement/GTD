@@ -1,5 +1,15 @@
 # 📓 Journal de progression — PersonalGTD
 
+#### 🩺 Diagnostic ajouté — « journal de bord » dans `InitializeAsync()` + headers utilisateur encore en anon (2027-01-01 18:36 UTC) — 🔎 diagnostic déployé
+
+**Retest utilisateur après `a4e7444`** : toujours « aucun changement » — les headers du POST `projects` montrent `apikey ≡ authorization` avec le JWT **anon** (HS256, `role: anon`) : la session utilisateur n'est toujours pas établie côté navigateur. Ambiguïté non résolue : soit le correctif `a4e7444` n'était pas encore déployé au moment du test, soit `SetSession` échoue encore — les headers seuls ne permettent pas de trancher.
+
+**Correctif diagnostique** ([`AuthService.InitializeAsync()`](PersonalGTD.Shared/Services/AuthService.cs:110)) : le bloc `finally` écrit désormais un état complet en console à chaque initialisation — `[AuthService] InitializeAsync terminé — CurrentSession=… user=… CurrentUserId=… supabase_session=… gtd_user_id=…`. Cette ligne joue un double rôle :
+1. **Diagnostic** : elle révèle l'état exact du SDK et du storage après l'init, sans DevTools.
+2. **Marqueur de version** : si cette ligne N'apparaît JAMAIS dans la console de l'utilisateur, c'est que le navigateur sert encore un ancien build (cache service worker / CDN / données non vidées) — les correctifs `fd47e88` + `a4e7444` ne tournent pas.
+
+Build Release : 0 erreur. Protocole de retest : Clear site data (Firefox : DevTools → Storage → Clear Data, ou désactiver l'extension puis Ctrl+Shift+R) → login Google → créer un projet → coller TOUTES les lignes `[AuthService]` de la console.
+
 #### 🐛 Cause racine n°2 du 401/42501 : `ProcessHashFragment()` découpait le fragment OAuth avec `Split('=')` sans limite → les `=` des JWT base64 cassaient le parsing → session jamais établie depuis le hash (2027-01-01 18:26 UTC) — ✅ correctif appliqué
 
 **Retest utilisateur après déploiement `fd47e88`** : toujours le 401/42501, mais la console révèle désormais la vérité — l'URL contient bien un fragment OAuth complet (`access_token` JWT `authenticated` + `refresh_token`) et AUCUN log `[AuthService]` n'apparaît. La session n'a jamais été établie depuis le hash.
