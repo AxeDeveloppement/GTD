@@ -1,5 +1,16 @@
 # 📓 Journal de progression — PersonalGTD
 
+#### 🐛 CAUSE RÉELLE du 42501 projet found : le log de traçabilité lui-même plantait — `System.Text.Json` incapable de sérialiser le dictionnaire hérité de `BaseModel` (clé `PrimaryKeyAttribute`) → exception AVANT l'INSERT → message générique (2027-01-01 19:08 UTC) — ✅ correctif appliqué
+
+**Console utilisateur (retest `32f861f`)** — trois truths majeurs :
+1. **Session PARFAITE** : `[AuthService] InitializeAsync terminé — CurrentSession=présente user=axel.developpement@gmail.com CurrentUserId=ecce44a3-…` — toute la chaîne OAuth/restauration fonctionne.
+2. **Lectures PARFAITES** : `[SyncEngine] GetProjectsAsync OK — 12 reçues depuis la base, 9 fusionnées` — le « premier passage ne charge pas » n'apparaît plus dans ce log (les GET `projects`/`tasks`/`contexts` rentrent tous en 200, puis sync incrémentale `updated_at=gt.…` en 200).
+3. **L'échec SaveProject n'est PAS un 42501** : `[Projects] SaveProject failed: DictionaryKeyTypeNotSupported, Supabase.Postgrest.Attributes.PrimaryKeyAttribute, …System.Text.Json… Path: $.PrimaryKey` — **mon propre log d'erreur plantait** : `System.Text.Json.JsonSerializer.Serialize(project)` ne sait pas sérialiser le dictionnaire hérité de `Supabase.Postgrest.Models.BaseModel` dont la clé est un `PrimaryKeyAttribute` (type non-string). L'exception partait du `Console.WriteLine` de traçabilité, AVANT tout `Insert` → l'INSERT projet n'avait jamais lieu. Les 42501 successifs étaient donc probablement aussi des artefacts de ce type (message PostgREST local) ou du cache ancien — la RLS est innocente (politiques vérifiées en base).
+
+**Correctif** : [`ProjectService.AddProjectAsync()`](PersonalGTD.Shared/Services/ProjectService.cs:58) sérialise désormais le payload avec `Newtonsoft.Json.JsonConvert.SerializeObject` (le sérialiseur natif du SDK, compatible `BaseModel`). Build Release : 0 erreur.
+
+**Leçon** : ne jamais sérialiser un `BaseModel` Supabase avec `System.Text.Json` — utiliser Newtonsoft (ou un DTO dédié).
+
 #### 🔎 42501 projet : politiques RLS vérifiées PARFAITES en base → cause repositionnée côté client, traçabilité ajoutée (2027-01-01 19:01 UTC) — 🔎 diagnostic déployé
 
 **Résultat du diagnostic SQL utilisateur** : `pg_policies` montre des politiques **byte-perfaites** sur les 3 tables (`projects_insert` → `with check (owner_id = auth.uid())`, idem `tasks_insert`/`contexts_insert`, aucune trace de `allowed_users` dans les politiques) et RLS active (`relrowsecurity = true`). La migration `20270101000000` est bien appliquée. **La piste « politique divergente en base » est fermée** — [`supabase/fix_rls_projects.sql`](supabase/fix_rls_projects.sql) n'est pas nécessaire.

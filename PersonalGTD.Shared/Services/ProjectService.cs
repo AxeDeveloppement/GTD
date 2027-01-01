@@ -59,11 +59,15 @@ public class ProjectService : IProjectService
     {
         if (_authService.CurrentUserId == null) return;
         project.OwnerId = _authService.CurrentUserId;
-        // Ligne de traçabilité : si l'INSERT échoue en 42501, le message brut
-        // PostgREST seul ne permet pas de savoir QUEL owner_id a été envoyé ni
-        // la structure du payload. On dumpe owner_id + session + payload avant
+        // Ligne de traçabilité : si l'INSERT échoue, le message brut PostgREST
+        // seul ne permet pas de savoir QUEL owner_id a été envoyé ni la
+        // structure du payload. On dumpe owner_id + session + payload avant
         // l'appel (visible dans la console du navigateur, aucun secret).
-        Console.WriteLine($"[ProjectService] AddProjectAsync — OwnerId={project.OwnerId} CurrentUserId={_authService.CurrentUserId} session={(sessionIsPresent() ? "présente" : "NULL")} payload={System.Text.Json.JsonSerializer.Serialize(project)}");
+        // ⚠️ Le payload est dumpé via Newtonsoft.Json (sérialiseur natif du SDK) :
+        // System.Text.Json ne sait PAS sérialiser les dictionnaires dont la clé
+        // n'est pas string (ici PrimaryKeyAttribute → bool → …), ce qui faisait
+        // planter le log lui-même (DictionaryKeyTypeNotSupported) avant l'INSERT.
+        Console.WriteLine($"[ProjectService] AddProjectAsync — OwnerId={project.OwnerId} CurrentUserId={_authService.CurrentUserId} session={(sessionIsPresent() ? "présente" : "NULL")} payload={Newtonsoft.Json.JsonConvert.SerializeObject(project)}");
         try
         {
             await _supabase.From<GtdProject>().Insert(project);
