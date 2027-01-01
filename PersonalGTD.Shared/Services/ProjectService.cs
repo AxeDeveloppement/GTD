@@ -20,6 +20,40 @@ public class ProjectService : IProjectService
         _sessionStorage = sessionStorage;
     }
 
+#if DEMO_MODE
+    // Démo « vivante » pour les PROJETS : le compte demo (GUID fixe) n'a pas de
+    // session réelle → la RLS refuse tout INSERT. Les projets ajoutés/édités en
+    // démo vivent dans cet overlay EN MÉMOIRE, fusionné avec la base au read
+    // (GetProjectsAsync), comme le fait TaskService pour les tâches.
+    // Réinitialisé à chaque nouvelle session demo (StartDemoSessionAsync).
+    private static Dictionary<Guid, GtdProject>? _projectOverlay;
+    private static HashSet<Guid>? _projectDeletedIds;
+
+    internal static Dictionary<Guid, GtdProject> ProjectOverlay
+    {
+        get
+        {
+            _projectOverlay ??= new Dictionary<Guid, GtdProject>();
+            return _projectOverlay;
+        }
+    }
+
+    internal static void ResetProjectOverlay()
+    {
+        _projectOverlay = null;
+        _projectDeletedIds = null;
+    }
+
+    internal static HashSet<Guid> ProjectDeletedIds
+    {
+        get
+        {
+            _projectDeletedIds ??= new HashSet<Guid>();
+            return _projectDeletedIds;
+        }
+    }
+#endif
+
     // La protection des données est désormais assurée par la RLS Supabase
     // (politique owner_id = auth.uid()), plus par un filtre côté client.
     // Voir supabase/migrations/001_rls_owner.sql
@@ -33,15 +67,27 @@ public class ProjectService : IProjectService
         // données démo ne sont jamais persistées (règle « Essayez sans compte »).
         if (_authService.CurrentUserId == TaskService.DemoUserId)
         {
+            List<GtdProject> baseItems = new();
             try
             {
                 var response = await _supabase.From<GtdProject>().Get();
-                return response.Models.Where(p => p.OwnerId == TaskService.DemoUserId).ToList();
+                baseItems = response.Models.Where(p => p.OwnerId == TaskService.DemoUserId).ToList();
             }
-            catch
+            catch { /* hors ligne : on ne perd pas l'overlay */ }
+            // ⚠️ Fusion overlay : AddProjectAsync/Update/Delete en démo écrivent
+            // dans l'overlay mémoire (RLS refusant l'INSERT anon). Sans cette
+            // fusion, un projet ajouté en démo disparaissait de la liste après
+            // SaveProject() (le GET base ne le contient pas).
+            var deleted = ProjectDeletedIds;
+            var merged = baseItems.Where(p => !deleted.Contains(p.Id)).ToList();
+            foreach (var overlayProject in ProjectOverlay)
             {
-                return new List<GtdProject>();
+                if (deleted.Contains(overlayProject.Key)) continue;
+                var index = merged.FindIndex(p => p.Id == overlayProject.Key);
+                if (index >= 0) merged[index] = overlayProject.Value;
+                else merged.Add(overlayProject.Value);
             }
+            return merged;
         }
 #endif
         // SyncEngine (phase 3) : sync incrémentale par updated_at quand la
@@ -60,6 +106,19 @@ public class ProjectService : IProjectService
     public async Task AddProjectAsync(GtdProject project)
     {
         if (_authService.CurrentUserId == null) return;
+#if DEMO_MODE
+        // Démo vivante : insertion dans l'overlay mémoire (la RLS refuserait
+        // l'INSERT avec la clé anon — le GET de lecture fusionne l'overlay).
+        if (_authService.CurrentUserId == TaskService.DemoUserId)
+        {
+            if (project.Id == Guid.Empty) project.Id = Guid.NewGuid();
+            project.OwnerId = TaskService.DemoUserId;
+            project.UpdatedAt = DateTime.UtcNow;
+            ProjectOverlay[project.Id] = project;
+            ProjectDeletedIds.Remove(project.Id);
+            return;
+        }
+#endif
         project.OwnerId = _authService.CurrentUserId;
         // ⚠️ Le SDK envoie explicitement updated_at avec la valeur du modèle C#
         // (DateTime.MinValue par défaut). Sans trigger BEFORE INSERT côté base,
@@ -146,6 +205,16 @@ public class ProjectService : IProjectService
     public async Task UpdateProjectAsync(GtdProject project)
     {
         if (_authService.CurrentUserId == null) return;
+#if DEMO_MODE
+        // Démo : mise à jour de l'overlay (ou création si le projet vient du
+        // seed et qu'il n'a jamais été modifié en mémoire).
+        if (_authService.CurrentUserId == TaskService.DemoUserId)
+        {
+            project.UpdatedAt = DateTime.UtcNow;
+            ProjectOverlay[project.Id] = project;
+            return;
+        }
+#endif
         project.OwnerId = _authService.CurrentUserId;
         // La RLS empêche la modification d'une ligne appartenant à un autre utilisateur.
         await _supabase
@@ -158,6 +227,16 @@ public class ProjectService : IProjectService
     public async Task DeleteProjectAsync(Guid id)
     {
         if (_authService.CurrentUserId == null) return;
+#if DEMO_MODE
+        // Démo : suppression via marqueur dans l'overlay (le merge filtre les
+        // Id présents dans ProjectDeletedIds).
+        if (_authService.CurrentUserId == TaskService.DemoUserId)
+        {
+            ProjectOverlay.Remove(id);
+            ProjectDeletedIds.Add(id);
+            return;
+        }
+#endif
         await _supabase.From<GtdProject>().Where(x => x.Id == id).Delete();
         await RefreshLocalCacheAsync();
     }

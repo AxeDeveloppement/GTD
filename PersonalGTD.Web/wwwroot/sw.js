@@ -21,10 +21,13 @@
    volée accumule les .wasm à la 1re visite en ligne.
    Versionnage : incrémenter CACHE_VERSION pour purger l'ancien cache.
    ============================================================ */
-/* v5 : même stratégie (lecture-cache Supabase + cache-first des assets) ;
-   incrémentation du cache après le rebuild phase 3 pour purger les .wasm
-   périmés (leurs empreintes SRI changent à chaque build). */
-const CACHE_VERSION = 'gtd-pwa-v5';
+/* v6 : purge complète des caches. Cause du « premier passage vide, F5 nécessaire » :
+   les GET Supabase étaient mis en cache (DATA_CACHE) puis servis en cache-first
+   par le navigateur/HTTP cache → la 1re consultation de la page affichait des
+   listes périmées (ex. projets/tâches créées absentes) jusqu'à un rechargement
+   forcé. On incrémente la version : l'activate supprime tous les caches
+   antérieurs (gtd-pwa-v1..v5) et la 1re visite repart propre. */
+const CACHE_VERSION = 'gtd-pwa-v6';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;

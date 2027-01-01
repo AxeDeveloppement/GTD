@@ -521,8 +521,9 @@ public class AuthService
         CurrentUser = username;
         CurrentUserId = Guid.Parse("00000000-0000-0000-0000-000000000001");
         // Nouvelle session démo → on repart d'un jeu de données vierge :
-        // l'overlay mémoire (démo vivante) ne survit pas au rechargement.
+        // les overlays mémoire (démo vivante) ne survivent pas au rechargement.
         TaskService.ResetDemoOverlay();
+        ProjectService.ResetProjectOverlay();
         try
         {
             await _sessionStorage.SetItemAsync("gtd_user", username);
