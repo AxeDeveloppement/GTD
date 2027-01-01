@@ -22,10 +22,11 @@
    Versionnage : incrémenter CACHE_VERSION pour purger l'ancien cache.
    ============================================================ */
 /* v6 : purge complète des caches (cause « 1re consultation vide »).
-   v8 : renomme l'app en « Mon organiseur » (manifest + titre) et rend le
-   manifest.webmanifest TOUJOURS réseau d'abord — le nom d'installation doit
-   suivre les redéploiements sans dépendre du cache. */
-const CACHE_VERSION = 'gtd-pwa-v8';
+   v8 : renommage « Mon organiseur » + manifest réseau d'abord.
+   v9 : URGENT — /_framework/ (fichiers .NET avec SRI integrity) passe en
+   network-first. Le cache-first servait des .wasm périmés → digest SRI
+   invalide → « Failed to find a valid digest » → app bloquée au démarrage. */
+const CACHE_VERSION = 'gtd-pwa-v9';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
@@ -146,9 +147,21 @@ self.addEventListener('fetch', (event) => {
     // attend la réponse réseau qui échoue TOUJOURS avant de servir le cache
     // → 1re requête hors ligne ratée, ex. favicon.png ERR_FAILED.)
     const isStatic =
-        url.pathname.startsWith('/_framework/') ||
         url.pathname.startsWith('/_content/') ||
         /\.(css|js|png|woff2?|ttf|webmanifest|json)$/.test(url.pathname);
+
+    /* ⚠️ /_framework/ (fichiers .NET : blazor.webassembly.js, dotnet.js, .wasm,
+       icudt…) est EXCLU du cache-first : chaque fichier porte un attribut
+       integrity SRI. Sert un fichier en cache alors que le loader correspondants
+       a changé → « Failed to find a valid digest in the 'integrity' attribute »
+       → l'application ne démarre plus du tout. Ces fichiers sont servis
+       network-first (le HTTP cache du navigateur fait le travail de repli). */
+    if (url.pathname.startsWith('/_framework/')) {
+        event.respondWith(
+            fetch(req).catch(async () => (await caches.match(req)) || Response.error())
+        );
+        return;
+    }
 
     if (isStatic) {
         // manifest.webmanifest : TOUJOURS réseau d'abord (jamais de cache-first) —
