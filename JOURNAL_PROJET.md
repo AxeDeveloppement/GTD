@@ -1,6 +1,21 @@
 # 📓 Journal de progression — PersonalGTD
 
-#### 🐛 401/42501 persistant après correctif RLS — JWT `anon` contaminé la session utilisateur, purge auto ajoutée (2027-01-01 17:23 UTC) — ✅ correctif appliqué, déploiement en attente
+#### 🐛 Contamination croisée démo ↔ Google dans `gtd_user_id` — owner_id fantaisiste → 42501 (2027-01-01 17:33 UTC) — ✅ correctif appliqué
+
+**Nouvel indice utilisateur** : « le comportement n'est pas le même en fonction que je sois connecté en demo ou via mon compte Google ».
+
+**Cause racine consolidée** : `StartDemoSessionAsync()` posait `gtd_user_id = 00000000-…-0001` (GUID démo) et `LogoutAsync()` ne purgeait **pas** `supabase_session`. Résultat : après un passage par la démo puis une connexion Google (ou inversement), [`InitializeAsync()`](PersonalGTD.Shared/Services/AuthService.cs:109) restaurait un `CurrentUserId` démo/supabase fantaisiste sans session Supabase correspondante → [`ProjectService.AddProjectAsync()`](PersonalGTD.Shared/Services/ProjectService.cs:58) écrivait un `owner_id` ≠ `auth.uid()` → RLS 42501 même avec des politiques owner-only parfaites.
+
+**Correctifs** ([`AuthService.cs`](PersonalGTD.Shared/Services/AuthService.cs)) :
+1. `InitializeAsync()` : `gtd_user_id`/`gtd_user` ne sont restaurés **que si** une `supabase_session` est présente ; sinon purge de l'identité orpheline (log `[AuthService]`).
+2. `StartDemoSessionAsync()` : `SignOut()` Supabase + purge `supabase_session` avant de poser l'identité démo — démo et compte réel ne cohabitent plus.
+3. `LogoutAsync()` : purge aussi `supabase_session` (fini les résidus de session après déconnexion).
+4. (Précédent, `756cc9e`) garde `IsTokenExpired()` : refresh explicite ou purge si le JWT restauré est anon/expiré.
+
+Build Release : 0 erreur. **Reste** : déploiement pipeline + Clear site data + logout/login Google avant retest.
+
+#### 🐛 401/42501 persistant après correctif RLS — JWT `anon` contaminé la session utilisateur, purge auto ajoutée (2027-01-01 17:23 UTC) — ✅ correctif appliqué (756cc9e)
+
 
 **Contexte** : la migration owner-only a été exécutée et vérifiée (`pg_policy` confirme `projects_*` = `owner_id = auth.uid()` seul). Pourtant la création de projet échouait toujours sur la version déployée.
 

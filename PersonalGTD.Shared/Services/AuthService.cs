@@ -1,6 +1,7 @@
 using Microsoft.JSInterop;
 using Supabase;
 using Supabase.Gotrue;
+using System.Text;
 using System.Text.Json;
 using System;
 using System.Threading.Tasks;
@@ -139,9 +140,16 @@ public class AuthService
                 await _sessionStorage.RemoveItemAsync("supabase_auth_token");
             }
 
-            // 3. Charger l'identifiant Supabase persisté (owner_id) via ISessionStorage
+            // 3. Charger l'identifiant Supabase persisté (owner_id) via ISessionStorage.
+            // ⚠️ Uniquement si une session Supabase valide est présente : sinon un
+            // « gtd_user_id » orphelin (ex. session demo GUID 00…01, ou résidu d'un
+            // logout) rendrait l'app « connectée » en UI tout en envoyant le JWT anon
+            // → 42501 sur les écritures. Le cas demo est géré explicitement plus bas.
+            var savedSessionJson0 = await _sessionStorage.GetItemAsync("supabase_session");
+            var hasSupabaseSession = !string.IsNullOrEmpty(savedSessionJson0);
+
             var savedUserId = await _sessionStorage.GetItemAsync("gtd_user_id");
-            if (!string.IsNullOrEmpty(savedUserId))
+            if (!string.IsNullOrEmpty(savedUserId) && hasSupabaseSession)
             {
                 if (Guid.TryParse(savedUserId, out var parsedId))
                 {
@@ -156,6 +164,15 @@ public class AuthService
                     CurrentUser = savedUserName;
                 }
                 NotifyAuthenticationStateChanged();
+            }
+            else if (!string.IsNullOrEmpty(savedUserId) && !hasSupabaseSession)
+            {
+                // Session Supabase absente mais identité persistée : résidu demo ou
+                // logout incomplet. On purge l'identité pour éviter le faux « connecté ».
+                Console.WriteLine($"[AuthService] gtd_user_id orphelin sans session Supabase — purge ({savedUserId}).");
+                CurrentUserId = null;
+                try { await _sessionStorage.RemoveItemAsync("gtd_user_id"); } catch { }
+                try { await _sessionStorage.RemoveItemAsync("gtd_user"); } catch { }
             }
 
             var savedSessionJson = await _sessionStorage.GetItemAsync("supabase_session");
@@ -436,6 +453,13 @@ public class AuthService
     /// </summary>
     public async Task StartDemoSessionAsync(string username = "demo")
     {
+        // La session démo ne doit JAMAIS coexister avec une session Supabase réelle :
+        // sinon CurrentUserId pointe vers le GUID démo alors que le client émet le
+        // JWT de l'utilisateur connecté (ou l'inverse) → INSERTs avec owner_id erroné
+        // → 42501. On ferme donc la session Supabase avant de basculer en démo.
+        try { await _supabase.Auth.SignOut(); } catch { }
+        try { await _sessionStorage.RemoveItemAsync("supabase_session"); } catch { }
+
         CurrentUser = username;
         CurrentUserId = Guid.Parse("00000000-0000-0000-0000-000000000001");
         // Nouvelle session démo → on repart d'un jeu de données vierge :
@@ -466,6 +490,7 @@ public class AuthService
         try
         {
             await _supabase.Auth.SignOut();
+            await _sessionStorage.RemoveItemAsync("supabase_session");
             await _sessionStorage.RemoveItemAsync("gtd_user");
             await _sessionStorage.RemoveItemAsync("gtd_user_id");
         }
