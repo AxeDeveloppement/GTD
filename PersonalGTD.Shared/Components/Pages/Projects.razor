@@ -301,6 +301,9 @@
             // le rendu de la page (erreur critique Blazor). On affiche un
             // message clair dans le formulaire à la place.
             errorMessage = BuildFriendlyError(ex);
+            // Trace console : message brut PostgREST pour diagnostiquer
+            // à distance (code + message complet, sans jamais exposer de secret).
+            Console.WriteLine($"[Projects] SaveProject failed: {ex.Message}");
             return;
         }
 
