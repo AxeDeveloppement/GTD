@@ -1,5 +1,10 @@
 # 📓 Journal de progression — PersonalGTD
 
+#### ✅ Première connexion Google de Dounette — réassignation de ses éléments en attente de ré-exécution SQL (2027-01-02 01:00 UTC) — ⏳ action utilisateur requise
+- **Utilisateur** : « connexion avec Dounette, faite » → son compte `depeyrelaurence3001@gmail.com` a signé par Google → sa ligne existe désormais dans `auth.users`.
+- **Étape suivante** : ré-exécuter [`20261229010000_reassign_dounette.sql`](supabase/migrations/20261229010000_reassign_dounette.sql) dans le SQL Editor Supabase (migration idempotente) pour lui transférer les 3 projets (« Finaliser mon site », « Branding 90 ans », « Développer mes compétences en graphisme »), leurs tâches (SEO, hostinger, wordpress, tableaux, vidéo, cours graphisme) + « Courses » et « Schemas » (contexte Maison Pujaudran).
+- **Contrainte** : la clé `service_role` n'est disponible nulle part localement (seule la clé anon existe dans [`appsettings.Development.json`](PersonalGTD.Web/wwwroot/appsettings.Development.json)) et `gh auth` est invalidé → l'utilisateur doit exécuter le SQL lui-même dans son dashboard.
+
 #### 🚨 INCIDENT « l'application ne se charge plus » — CAUSE RACINE : SRI integrity × cache PWA périmé — SW v9 `/_framework/` network-first (2027-01-01 21:20 UTC) — ✅ corrigé et vérifié en prod
 - **Symptôme utilisateur** : après le redéploiement du renommage, l'application ne se charge plus (écran blanc / page de connexion absente).
 - **Diagnostic** : console navigateur → 25 erreurs `Failed to find a valid digest in the 'integrity' attribute` sur tous les `_framework/*.wasm` (System.Linq, PersonalGTD.Web, System.Text.Json, PersonalGTD.Shared) → « Error: Failed to start platform » → Blazor ne démarre jamais.
