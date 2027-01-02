@@ -1,5 +1,9 @@
 # 📓 Journal de progression — PersonalGTD
 
+#### 📌 CONSIGNALÉ — « ce qu'il reste à faire » (2027-01-02 01:20 UTC) — voir section « ⚠️ Ce qui manque encore » en bas de ce fichier
+- Demande utilisateur : consigner ce qu'il reste à faire.
+- Section mise à jour avec l'état au 2027-01-02 : 4 actions utilisateur (SQL réassignation Dounette, rotation secrets, connexion Laurie, retour sur SW v9), 5 chantiers code (Phase 5 cron anti-pause, Phase 4 outbox, Phase 6 tests e2e, config Supabase Android, DEMO_MODE ProjectService), et rappel de tout ce qui est terminé.
+
 #### ✅ Première connexion Google de Dounette — réassignation de ses éléments en attente de ré-exécution SQL (2027-01-02 01:00 UTC) — ⏳ action utilisateur requise
 - **Utilisateur** : « connexion avec Dounette, faite » → son compte `depeyrelaurence3001@gmail.com` a signé par Google → sa ligne existe désormais dans `auth.users`.
 - **Étape suivante** : ré-exécuter [`20261229010000_reassign_dounette.sql`](supabase/migrations/20261229010000_reassign_dounette.sql) dans le SQL Editor Supabase (migration idempotente) pour lui transférer les 3 projets (« Finaliser mon site », « Branding 90 ans », « Développer mes compétences en graphisme »), leurs tâches (SEO, hostinger, wordpress, tableaux, vidéo, cours graphisme) + « Courses » et « Schemas » (contexte Maison Pujaudran).
@@ -814,6 +818,24 @@ L'utilisateur a créé le **client secret** dans Entra (Certificats et secrets �
 - [ ] Vérifier le déploiement CI après merge : la page `#/demo` du site GitHub Pages doit proposer la démo interactive.
 
 ## ⚠️ Ce qui manque encore
+
+### 📌 État au 2027-01-02 — CONSIGNALÉ (consigne utilisateur « ce qu'il reste à faire »)
+
+**🔴 À FAIRE — utilisateur (actions hors repo)**
+1. **Ré-exécuter [`20261229010000_reassign_dounette.sql`](supabase/migrations/20261229010000_reassign_dounette.sql) dans le SQL Editor Supabase** — Dounette s'est connectée par Google (2027-01-02), sa ligne existe dans `auth.users` → la migration lui transférera ses 3 projets + tâches + « Courses »/« Schemas ». ⚠️ Je ne peux pas l'exécuter : clé `service_role` absente du repo, `gh auth` invalidé.
+2. **Rotation des secrets exposés** (service_role key, mot de passe DB, token `sbp_`) — voir section « 🔒 Phase 1 — Sécurité ».
+3. **Première connexion Google de Laurie** (`axelstlys@gmail.com`) + contrôle de l'affichage de ses 8 tâches / 5 projets / 2 contextes (RLS owner_id).
+4. **Retour utilisateur sur le correctif SW v9** (incident « app ne se charge plus ») : fermer complètement la PWA puis rouvrir ; si besoin, vider les données du site.
+
+**🟠 À FAIRE — code (plan en cours, ordre recommandé)**
+5. **Phase 5 — Garde-fous : cron anti-pause Supabase** (projet free qui se met en pause après 7 jours d'inactivité) — recommended before Phase 4.
+6. **Phase 4 — Outbox hors ligne + UI optimiste** : file d'attente des écritures hors ligne, rejouée au retour réseau.
+7. **Phase 6 — Tests Playwright bout-en-bout** : parcours critique (capture → clarification → agenda → sync).
+8. **`SupabaseConfig` côté Android** : injecter URL+clé via `MauiProgram`/ressources au lieu d'exiger des variables d'env absentes en runtime MAUI (réserve technique signalée plus bas).
+9. **DEMO_MODE [`ProjectService.cs`](PersonalGTD.Shared/Services/ProjectService.cs:35)** : la création d'un projet en mode demo remonte une erreur RLS 42501 en console — ignorer silencieusement comme dans `TaskService`.
+
+**🟢 DÉJÀ TERMINÉ (rappel)**
+- Auth réelle Google + Microsoft ✅ — Local-first IndexedDB ✅ — SyncEngine incrémental ✅ — cache-first → SRI/purge SW v9 ✅ — PWA « Mon organiseur » ✅ — mobile UX (capture repliée, FAB déplaçable) ✅ — couverture GTD ~100 % ✅.
 
 - [x] **Validation par l'utilisateur** : confirmé — « Je reste sur localhost:5080 et je suis connecté ✅ » (2026-12-28 20:34 UTC).
 - [x] Vérifier le CRUD : les 3 migrations RLS sont appliquées en production et **19/19 tâches portent un `owner_id`** (100 %) — vérifié via `supabase db query --remote --read-only`. Depuis la redistribution du 2026-12-29 : `axel.developpement@gmail.com` (11 tâches / 9 projets / 3 contextes) et `axelstlys@gmail.com` (8 tâches / 5 projets / 2 contextes) ; le compte demo (fictif) ne voit que son seed.
