@@ -65,6 +65,9 @@ public sealed class ProjectCacheDto
     public Guid? OwnerId { get; set; }
     public GtdStatus Status { get; set; }
     public DateTime UpdatedAt { get; set; }
+    // Marqueur de suppression locale (voir TaskCacheDto.IsDeleted) : un DELETE
+    // projet hors ligne doit disparaître de l'affichage jusqu'au DELETE réel.
+    public bool IsDeleted { get; set; }
 
     public static ProjectCacheDto From(GtdProject p) => new()
     {
@@ -86,6 +89,8 @@ public sealed class ContextCacheDto
     public string Color { get; set; } = string.Empty;
     public Guid? OwnerId { get; set; }
     public DateTime UpdatedAt { get; set; }
+    // Marqueur de suppression locale (voir TaskCacheDto.IsDeleted).
+    public bool IsDeleted { get; set; }
 
     public static ContextCacheDto From(GtdContext c) => new()
     {
@@ -282,9 +287,10 @@ public class SyncEngine
             }
 
             var merged = MergeLastWriteWins(cachedList, myRows);
+            var visible = merged.Where(p => !p.IsDeleted).ToList();
             await PersistAsync(ns, merged, "projects");
-            Console.WriteLine($"[SyncEngine] GetProjectsAsync OK — {myRows.Count} reçues depuis la base, {merged.Count} fusionnées (userId={userId.Value})");
-            return merged;
+            Console.WriteLine($"[SyncEngine] GetProjectsAsync OK — {myRows.Count} reçues depuis la base, {visible.Count} fusionnées (userId={userId.Value})");
+            return visible;
         }
         catch (Exception syncEx)
         {
@@ -293,7 +299,7 @@ public class SyncEngine
             // avant l'établissement complet de la session). Trace console + repli cache.
             Console.WriteLine($"[SyncEngine] GetProjectsAsync ÉCHEC ({syncEx.GetType().Name}: {syncEx.Message}) — repli sur le cache local pour userId={userId.Value}");
             var cached = await _local.LoadProjectsAsync(userId.Value);
-            return cached;
+            return cached.Where(p => !p.IsDeleted).ToList();
         }
     }
 
@@ -342,14 +348,15 @@ public class SyncEngine
             }
 
             var merged = MergeLastWriteWins(cachedList, myRows);
+            var visible = merged.Where(c => !c.IsDeleted).ToList();
             await PersistAsync(ns, merged, "contexts");
-            return merged;
+            return visible;
         }
         catch (Exception ex)
         {
             Console.WriteLine($"[SyncEngine] GetContextsAsync ÉCHEC ({ex.GetType().Name}: {ex.Message}) — repli sur le cache local pour userId={userId.Value}");
             var cached = await _local.LoadContextsAsync(userId.Value);
-            return cached;
+            return cached.Where(c => !c.IsDeleted).ToList();
         }
     }
 

@@ -62,9 +62,22 @@ public class LocalGtdRepository
 
     // ---- Opérations unitaires (phase 3 : SyncEngine + suppressions hors ligne)
 
+    // ⚠️ Les namespaces doivent être construits via LocalStore.UserNamespace (même
+    // helper que SyncEngine) : un prefixe divergent écrivait dans une namespace
+    // DIFFERENTE de celle lue par SyncEngine → la suppression effective n'était
+    // jamais visible dans l'UI (« la tâche ne se supprime pas »).
+
     /// <summary>Retire une tâche du cache après un DELETE réseau réussi.</summary>
     public Task RemoveTaskAsync(Guid userId, Guid taskId) =>
-        _store.RemoveAsync($"tasks:{userId}", taskId);
+        _store.RemoveAsync(LocalStore.UserNamespace("tasks", userId), taskId);
+
+    /// <summary>Retire un projet du cache après un DELETE réseau réussi.</summary>
+    public Task RemoveProjectAsync(Guid userId, Guid projectId) =>
+        _store.RemoveAsync(LocalStore.UserNamespace("projects", userId), projectId);
+
+    /// <summary>Retire un contexte du cache après un DELETE réseau réussi.</summary>
+    public Task RemoveContextAsync(Guid userId, Guid contextId) =>
+        _store.RemoveAsync(LocalStore.UserNamespace("contexts", userId), contextId);
 
     /// <summary>
     /// Marque une tâche supprimée HORS LIGNE dans le cache (marqueur IsDeleted,
@@ -74,7 +87,7 @@ public class LocalGtdRepository
     /// </summary>
     public async Task MarkTaskDeletedAsync(Guid userId, Guid taskId)
     {
-        var ns = $"tasks:{userId}";
+        var ns = LocalStore.UserNamespace("tasks", userId);
         var dtos = await _store.LoadTasksDtoAsync(ns);
         var dto = dtos.FirstOrDefault(t => t.Id == taskId);
         if (dto is null)
@@ -82,6 +95,39 @@ public class LocalGtdRepository
             dto = new TaskCacheDto { Id = taskId, OwnerId = userId };
         }
         dto.IsDeleted = true;
-        await _store.SaveTasksDtoAsync(ns, new List<TaskCacheDto> { dto });
+        // ⚠️ On RÉÉCRIT la collection entière (avec le marqueur), pas une liste
+        // d'une ligne — sinon les autres tâches/projets seraient effacés du
+        // cache. Le curseur de sync (meta) n'est pas touché par SaveDto.
+        await _store.SaveTasksDtoAsync(ns, dtos);
+    }
+
+    /// <summary>Marque un projet supprimé dans le cache (coquille IsDeleted si absent).</summary>
+    public async Task MarkProjectDeletedAsync(Guid userId, Guid projectId)
+    {
+        var ns = LocalStore.UserNamespace("projects", userId);
+        var dtos = await _store.LoadProjectsDtoAsync(ns);
+        var dto = dtos.FirstOrDefault(p => p.Id == projectId);
+        if (dto is null)
+        {
+            dto = new ProjectCacheDto { Id = projectId, OwnerId = userId };
+        }
+        dto.IsDeleted = true;
+        await _store.SaveProjectsDtoAsync(ns, dtos);
+    }
+
+    /// <summary>Marque un contexte supprimé dans le cache (coquille IsDeleted si absent).</summary>
+    public async Task MarkContextDeletedAsync(Guid userId, Guid contextId)
+    {
+        var ns = LocalStore.UserNamespace("contexts", userId);
+        var dtos = await _store.LoadContextsDtoAsync(ns);
+        var dto = dtos.FirstOrDefault(c => c.Id == contextId);
+        if (dto is null)
+        {
+            dto = new ContextCacheDto { Id = contextId, OwnerId = userId };
+        }
+        dto.IsDeleted = true;
+        foreach (var other in dtos) other.IsDeleted = false;
+        dto.IsDeleted = true;
+        await _store.SaveContextsDtoAsync(ns, dtos);
     }
 }

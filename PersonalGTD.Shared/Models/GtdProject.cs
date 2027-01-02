@@ -1,3 +1,4 @@
+using Newtonsoft.Json;
 using Supabase.Postgrest.Attributes;
 using Supabase.Postgrest.Models;
 
@@ -32,4 +33,12 @@ public class GtdProject : BaseModel
     // 20261231000000_sync_updated_at.sql) : curseur de la sync incrémentale.
     [Column("updated_at")]
     public DateTime UpdatedAt { get; set; }
+
+    // Marqueur de suppression locale (même pattern que GtdItem.IsDeleted) :
+    // jamais envoyé à PostgREST (JsonIgnore résout vers Newtonsoft), persisté
+    // dans le cache IndexedDB ; la sync incrémentale ne renvoie JAMAIS une
+    // ligne supprimée côté serveur, sans ce marqueur la ligne « ressuscitait »
+    // au merge last-write-wins → « le projet ne se supprime pas ».
+    [JsonIgnore]
+    public bool IsDeleted { get; set; }
 }

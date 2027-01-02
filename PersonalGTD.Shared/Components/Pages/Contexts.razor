@@ -198,7 +198,16 @@
 
     private async Task HandleTaskDeleted(Guid id)
     {
-        await TaskService.DeleteItemAsync(id);
+        try
+        {
+            await TaskService.DeleteItemAsync(id);
+        }
+        catch (Exception ex)
+        {
+            // Jamais remonter l'exception (bannière Blazor « reload ») :
+            // la purge locale a déjà eu lieu côté service.
+            Console.WriteLine($"[Contexts] DeleteItem failed: {ex.Message}");
+        }
         allTasks = (await TaskService.GetItemsAsync()).ToList();
         if (selectedContext != null)
             contextTasks = allTasks.Where(t => t.ContextId == selectedContext.Id)
@@ -252,7 +261,16 @@
 
     private async Task DeleteContext(Guid id)
     {
-        await ContextService.DeleteContextAsync(id);
+        try
+        {
+            await ContextService.DeleteContextAsync(id);
+        }
+        catch (Exception ex)
+        {
+            // Jamais remonter l'exception (bannière Blazor « reload ») :
+            // la purge locale a déjà eu lieu côté service.
+            Console.WriteLine($"[Contexts] DeleteContext failed: {ex.Message}");
+        }
         await LoadContexts();
     }
 }

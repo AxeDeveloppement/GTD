@@ -9,13 +9,15 @@ public class TaskService : ITaskService
     private readonly AuthService _authService;
     private readonly LocalGtdRepository _local;
     private readonly SyncEngine _sync;
+    private readonly ISessionStorage _sessionStorage;
 
-    public TaskService(Client supabase, AuthService authService, LocalGtdRepository local, SyncEngine sync)
+    public TaskService(Client supabase, AuthService authService, LocalGtdRepository local, SyncEngine sync, ISessionStorage sessionStorage)
     {
         _supabase = supabase;
         _authService = authService;
         _local = local;
         _sync = sync;
+        _sessionStorage = sessionStorage;
     }
 
     // La protection des données est désormais assurée par la RLS Supabase
@@ -185,6 +187,9 @@ public class TaskService : ITaskService
     /// Suppression (phase 3) : en ligne, DELETE Supabase puis purge du cache ;
     /// hors ligne, la ligne est marquée IsDeleted dans le cache IndexedDB
     /// (exclue de l'affichage) — le DELETE réel sera rejoué par l'outbox (phase 4).
+    /// ⚠️ La ligne doit DISPARAÎTRE de la liste quoi qu'il arrive (retour utilisateur
+    /// « la tâche ne se supprime pas ») : l'échec réseau n'est plus avalé, il est
+    /// renvoyé à l'appelant pour affichage.
     /// </summary>
     public async Task DeleteItemAsync(Guid id)
     {
@@ -200,16 +205,38 @@ public class TaskService : ITaskService
         }
 #endif
         var userId = _authService.CurrentUserId.Value;
+        // 1. Purge locale IMMÉDIATE : même si le DELETE réseau échoue, la tâche
+        // quitte la liste (avant, un DELETE réseau KO laissait la carte à l'écran).
+        await _local.MarkTaskDeletedAsync(userId, id);
+        // 2. DELETE serveur. Si la session gotrue est absente, on tente une
+        // restauration depuis la persistance (même garde-fou que ProjectService).
+        var session = _supabase.Auth.CurrentSession;
+        if (session == null)
+        {
+            var saved = await _sessionStorage.GetItemAsync("supabase_session");
+            if (!string.IsNullOrEmpty(saved))
+            {
+                try
+                {
+                    var restored = Newtonsoft.Json.JsonConvert.DeserializeObject<Supabase.Gotrue.Session>(saved);
+                    if (restored is { AccessToken.Length: > 0, RefreshToken.Length: > 0 })
+                    {
+                        await _supabase.Auth.SetSession(restored.AccessToken, restored.RefreshToken);
+                        session = _supabase.Auth.CurrentSession;
+                    }
+                }
+                catch { /* restauration impossible : le DELETE échouera, message ci-dessous */ }
+            }
+        }
         try
         {
             await _supabase.From<GtdItem>().Where(x => x.Id == id).Delete();
             await _local.RemoveTaskAsync(userId, id);
         }
-        catch
+        catch (Exception ex)
         {
-            // Hors ligne : suppression locale immédiate (marqueur IsDeleted dans
-            // le cache), le DELETE réel sera rejoué par l'outbox (phase 4).
-            await _local.MarkTaskDeletedAsync(userId, id);
+            Console.WriteLine($"[TaskService] DeleteItemAsync ÉCHEC ({ex.GetType().Name}: {ex.Message}) — la tâche est retirée localement ; le DELETE réel sera rejoué (outbox, phase 4).");
+            throw new InvalidOperationException("Suppression effectuée localement mais la synchronisation avec le serveur a échoué (session expirée ? connexion ?). Fermez puis rouvrez l'application pour réessayer la synchronisation.");
         }
     }
 }

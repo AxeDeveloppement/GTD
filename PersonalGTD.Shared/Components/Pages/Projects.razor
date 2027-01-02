@@ -241,7 +241,17 @@
 
     private async Task HandleTaskDeleted(Guid id)
     {
-        await TaskService.DeleteItemAsync(id);
+        try
+        {
+            await TaskService.DeleteItemAsync(id);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[Projects] Delete task failed: {ex.Message}");
+            errorMessage = BuildFriendlyError(ex);
+            StateHasChanged();
+            return;
+        }
         allTasks = (await TaskService.GetItemsAsync()).ToList();
         if (selectedProject != null)
             projectTasks = allTasks.Where(t => t.ProjectId == selectedProject.Id)
@@ -316,6 +326,12 @@
     private static string BuildFriendlyError(Exception ex)
     {
         var raw = ex.Message ?? string.Empty;
+        // Suppression effectuée localement mais synchro serveur échouée :
+        // message déjà explicite côté service — on le conserve tel quel.
+        if (raw.Contains("Suppression effectuée localement", StringComparison.OrdinalIgnoreCase))
+        {
+            return raw;
+        }
         if (ex is InvalidOperationException && raw.Contains("Session", StringComparison.OrdinalIgnoreCase))
         {
             // Garde-fou session (ProjectService.EnsureSessionAsync) : message explicite plutôt que générique.
@@ -335,13 +351,36 @@
     private async Task SetProjectStatus(GtdProject project, GtdStatus status)
     {
         project.Status = status;
-        await ProjectService.UpdateProjectAsync(project);
+        try
+        {
+            await ProjectService.UpdateProjectAsync(project);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[Projects] UpdateProject failed: {ex.Message}");
+            errorMessage = BuildFriendlyError(ex);
+            StateHasChanged();
+            return;
+        }
         await LoadProjects();
     }
 
     private async Task DeleteProject(Guid id)
     {
-        await ProjectService.DeleteProjectAsync(id);
+        try
+        {
+            await ProjectService.DeleteProjectAsync(id);
+        }
+        catch (Exception ex)
+        {
+            // ⚠️ Ne jamais laisser remonter l'exception : elle ferait planter
+            // le rendu de la page (bannière Blazor « An unhandled error has
+            // occurred. Reload »). On affiche un message clair à la place.
+            Console.WriteLine($"[Projects] DeleteProject failed: {ex.Message}");
+            errorMessage = BuildFriendlyError(ex);
+            StateHasChanged();
+            return;
+        }
         await LoadProjects();
     }
 }

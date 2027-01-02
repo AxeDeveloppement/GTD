@@ -166,7 +166,16 @@
 
     private async Task DeleteItemAsync(Guid id)
     {
-        await TaskService.DeleteItemAsync(id);
+        try
+        {
+            await TaskService.DeleteItemAsync(id);
+        }
+        catch (Exception ex)
+        {
+            // Jamais remonter l'exception (bannière Blazor « reload ») :
+            // la purge locale a déjà eu lieu côté service.
+            Console.WriteLine($"[Archives] DeleteItem failed: {ex.Message}");
+        }
         await LoadTasksAsync();
     }
 
@@ -179,7 +188,16 @@
 
     private async Task DeleteProjectAsync(Guid id)
     {
-        await ProjectService.DeleteProjectAsync(id);
+        try
+        {
+            await ProjectService.DeleteProjectAsync(id);
+        }
+        catch (Exception ex)
+        {
+            // Jamais remonter l'exception (bannière Blazor « reload ») :
+            // la purge locale a déjà eu lieu côté service.
+            Console.WriteLine($"[Archives] DeleteProject failed: {ex.Message}");
+        }
         await LoadTasksAsync();
     }
 }

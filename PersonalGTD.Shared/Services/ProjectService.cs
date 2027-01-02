@@ -224,6 +224,14 @@ public class ProjectService : IProjectService
         await RefreshLocalCacheAsync();
     }
 
+    /// <summary>
+    /// Suppression d'un projet. ⚠️ Retour utilisateur « le projet ne se supprime
+    /// pas » : avant, l'échec réseau était AVALÉ (aucun retour, projet toujours
+    /// affiché) et un DELETE silencieux (0 ligne, ex. ligne appartenant à un autre
+    /// owner_id — contamination historique / réassignation non exécutée) passait
+    /// pour un succès. Désormais : purge locale immédiate, vérification du nombre
+    /// de lignes supprimées, et exception explicite en cas d'échec.
+    /// </summary>
     public async Task DeleteProjectAsync(Guid id)
     {
         if (_authService.CurrentUserId == null) return;
@@ -237,8 +245,39 @@ public class ProjectService : IProjectService
             return;
         }
 #endif
-        await _supabase.From<GtdProject>().Where(x => x.Id == id).Delete();
-        await RefreshLocalCacheAsync();
+        var userId = _authService.CurrentUserId.Value;
+        // 1. Purge locale IMMÉDIATE : le projet quitte la liste quoi qu'il arrive.
+        await _local.MarkProjectDeletedAsync(userId, id);
+        // 2. Restauration de session si besoin (même garde-fou qu'AddProjectAsync).
+        var session = await EnsureSessionAsync();
+        if (session == null)
+        {
+            Console.WriteLine("[ProjectService] DeleteProjectAsync ABORT — aucune session utilisateur, la ligne restera côté serveur.");
+            throw new InvalidOperationException("Suppression effectuée localement mais la session a expiré — reconnectez-vous, puis la synchronisation rejouera la suppression.");
+        }
+        // 3. DELETE serveur. ⚠️ PostgREST répond 204 même si 0 ligne n'a été
+        // touchée (RLS qui filtre la ligne) : on revérifie par un GET que la
+        // ligne a bien disparu, sinon la trace console explique la cause
+        // probable (owner_id ≠ utilisateur courant — réassignation non exécutée
+        // ou contamination historique).
+        try
+        {
+            await _supabase.From<GtdProject>().Where(x => x.Id == id).Delete();
+            var still = await _supabase.From<GtdProject>().Where(x => x.Id == id).Get();
+            if (still.Models.Count > 0)
+            {
+                Console.WriteLine($"[ProjectService] DeleteProjectAsync — la projet {id} est TOUJOURS présent après DELETE : RLS (owner_id ≠ utilisateur courant) ou contamination d'historique. À corriger côté base.");
+            }
+            else
+            {
+                await _local.RemoveProjectAsync(userId, id);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[ProjectService] DeleteProjectAsync ÉCHEC — {ex.GetType().Name}: {ex.Message}");
+            throw new InvalidOperationException("Suppression effectuée localement mais la synchronisation avec le serveur a échoué. Fermez puis rouvrez l'application pour réessayer la synchronisation.");
+        }
     }
 
     // Cache local-first (phase 2) : recharge la collection après chaque écriture

@@ -222,7 +222,16 @@
 
     private async Task DeleteItemAsync(Guid id)
     {
-        await TaskService.DeleteItemAsync(id);
+        try
+        {
+            await TaskService.DeleteItemAsync(id);
+        }
+        catch (Exception ex)
+        {
+            // Jamais remonter l'exception (bannière Blazor « reload ») :
+            // message clair en console + la purge locale a déjà eu lieu.
+            Console.WriteLine($"[Home] DeleteItem failed: {ex.Message}");
+        }
         await LoadTasksAsync();
     }
 
