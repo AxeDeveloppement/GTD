@@ -1,31 +1,34 @@
 // FAB déplaçable — bouton « + » flottant repositionnable par glisser-déposer.
 //
 // Rôle :
-//  - Sur pointer fine (desktop) : comportement inchangé (clic = ouvrir le panneau).
-//  - Sur pointer grossier (mobile/tactile) : maintenir le bouton ~250 ms puis
-//    déplacer le doigt fait glisser le bouton ; la position (coin : bas-droite
-//    par défaut) est mémorisée dans localStorage pour la session suivante.
-//  - Un drag ne déclenche JAMAIS le clic Blazor (le geste est absorbé ici) :
-//    le tap simple reste « ouvrir le panneau ».
+//  - Tap simple (desktop comme mobile) : clic = ouvrir le panneau.
+//  - Mobile/tactile : glisser le bouton (sans maintien obligatoire) le
+//    repositionne ; la position est mémorisée dans localStorage.
+//  - Un drag ne déclenche JAMAIS le clic Blazor (le geste est absorbé ici).
 //
-// Chargé via <script src="_content/PersonalGTD.Shared/js/fab-drag.js"> dans
-// index.html (Web + Android). Sans JS (prérendu) : pas de drag, bouton au coin.
+// ⚠️ Ce script est chargé par index.html (Web + Android). La version
+// pré-cachée par le service worker peut être périmée → cache-busting.
+//
+// Chargé via <script src="_content/PersonalGTD.Shared/js/fab-drag.js?v=N"> dans
+// index.html. Sans JS (prérendu) : pas de drag, bouton au coin.
 (function () {
     'use strict';
 
     var LS_KEY = 'gtd_fab_pos';
-    var DRAG_DELAY = 250;   // ms de maintien avant que le drag s'arme
-    var CANCEL_SLOP = 10;   // px : en dessous, c'est un tap, pas un drag
-    var active = false;     // drag en cours ?
+    var SLOP = 10;           // px : en dessous, c'est un tap, pas un drag
+    var active = false;      // drag en cours ?
 
     function button() {
         return document.querySelector('.fab-button');
     }
 
-    function clampPosition(el, x, y) {
+    // Positionné en FIXED par rapport au viewport : on stocke/applique des
+    // coordonnées client (getBoundingClientRect) — plus fiable que offsetLeft
+    // (qui dépend du conteneur et de la transformation CSS).
+    function clampPosition(x, y, w, h) {
         var margin = 8;
-        var maxX = Math.max(margin, window.innerWidth - el.offsetWidth - margin);
-        var maxY = Math.max(margin, window.innerHeight - el.offsetHeight - margin);
+        var maxX = Math.max(margin, window.innerWidth - w - margin);
+        var maxY = Math.max(margin, window.innerHeight - h - margin);
         return {
             x: Math.min(Math.max(margin, x), maxX),
             y: Math.min(Math.max(margin, y), maxY)
@@ -46,7 +49,8 @@
             if (!raw) return;
             var pos = JSON.parse(raw);
             if (typeof pos.x !== 'number' || typeof pos.y !== 'number') return;
-            var clamped = clampPosition(el, pos.x, pos.y);
+            var r = el.getBoundingClientRect();
+            var clamped = clampPosition(pos.x, pos.y, r.width, r.height);
             if (clamped.x !== pos.x || clamped.y !== pos.y) return; // hors écran : on garde le coin
             applyPosition(el, clamped);
         } catch (e) { /* localStorage indisponible : coin par défaut */ }
@@ -54,10 +58,8 @@
 
     function save(el) {
         try {
-            localStorage.setItem(LS_KEY, JSON.stringify({
-                x: el.offsetLeft,
-                y: el.offsetTop
-            }));
+            var r = el.getBoundingClientRect();
+            localStorage.setItem(LS_KEY, JSON.stringify({ x: r.left, y: r.top }));
         } catch (e) { /* ignore */ }
     }
 
@@ -65,48 +67,46 @@
         if (el.dataset.fabDragInit === '1') return;
         el.dataset.fabDragInit = '1';
 
-        var startX = 0, startY = 0, baseX = 0, baseY = 0, timer = null, dragging = false;
+        var startX = 0, startY = 0, baseX = 0, baseY = 0, dragging = false, pointerId = null;
 
         el.addEventListener('pointerdown', function (e) {
             // Tactile uniquement : le desktop garde clic/hover natifs.
             if (e.pointerType !== 'touch') return;
             startX = e.clientX;
             startY = e.clientY;
-            baseX = el.offsetLeft;
-            baseY = el.offsetTop;
+            var r = el.getBoundingClientRect();
+            baseX = r.left;
+            baseY = r.top;
             dragging = false;
+            pointerId = e.pointerId;
             try { el.setPointerCapture(e.pointerId); } catch (err) { }
-
-            // Armement du drag après maintien ; annule si le doigt bouge avant.
-            timer = setTimeout(function () {
-                dragging = true;
-                active = true;
-                el.classList.add('fab-dragging');
-            }, DRAG_DELAY);
-
-            e.preventDefault(); // bloque le scroll page pendant le maintien
         });
 
         el.addEventListener('pointermove', function (e) {
-            if (timer === null && !dragging) return;
+            if (e.pointerType !== 'touch') return;
+            if (pointerId !== null && e.pointerId !== pointerId) return;
             var dx = e.clientX - startX;
             var dy = e.clientY - startY;
 
             if (!dragging) {
-                // Geste trop rapide ou déplacement avant l'armement → annule.
-                if (Math.abs(dx) > CANCEL_SLOP || Math.abs(dy) > CANCEL_SLOP) {
-                    clearTimeout(timer);
-                    timer = null;
+                // Drag armé dès que le doigt dépasse le seuil — PAS de maintien
+                // obligatoire (l'ancien système « maintenir 250 ms » était
+                // invisible et annulait le geste dès que le doigt bougeait vite).
+                if (Math.abs(dx) > SLOP || Math.abs(dy) > SLOP) {
+                    dragging = true;
+                    active = true;
+                    el.classList.add('fab-dragging');
+                } else {
+                    return;
                 }
-                return;
             }
-            e.preventDefault();
-            var pos = clampPosition(el, baseX + dx, baseY + dy);
+            e.preventDefault(); // bloque le scroll page pendant le drag
+            var r = el.getBoundingClientRect();
+            var pos = clampPosition(baseX + dx, baseY + dy, r.width, r.height);
             applyPosition(el, pos);
         });
 
         function end(e) {
-            if (timer !== null) { clearTimeout(timer); timer = null; }
             if (dragging) {
                 dragging = false;
                 active = false;
@@ -120,7 +120,8 @@
                 };
                 el.addEventListener('click', swallow, true);
             }
-            try { el.releasePointerCapture(e.pointerId); } catch (err) { }
+            pointerId = null;
+            try { if (e && e.pointerId !== undefined) el.releasePointerCapture(e.pointerId); } catch (err) { }
         }
         el.addEventListener('pointerup', end);
         el.addEventListener('pointercancel', end);
@@ -141,11 +142,25 @@
         setTimeout(init, 100);
     }
 
+    // Détection mobile « fiable » pour les pages Blazor (formulaire Inbox replié
+    // par défaut sur mobile). L'interop JSRuntime exige une fonction NOMMÉE sur
+    // window — d'oici ce wrapper (l'appel direct « matchMedia » échouait).
+    window.__gtdFabIsMobile = function () {
+        if (navigator.maxTouchPoints > 0 && window.innerWidth <= 1024) return true;
+        return window.matchMedia && window.matchMedia('(max-width: 767px)').matches;
+    };
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);
     } else {
         init();
     }
+
+    // Ré-attache si Blazor recrée le bouton (navigation entre layouts).
+    setInterval(function () {
+        var el = button();
+        if (el && el.dataset.fabDragInit !== '1') { init(); }
+    }, 2000);
 
     // API utilitaire (debug éventuel).
     window.__gtdFabDrag = { isDragging: function () { return active; }, reset: function () {

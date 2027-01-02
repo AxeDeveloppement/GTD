@@ -141,10 +141,13 @@
         if (!firstRender) return;
         try
         {
-            var match = await JS.InvokeAsync<bool>(
-                "matchMedia",
-                new { query = "(max-width: 767px)" });
-            if (match)
+            // ⚠️ L'interop Blazor ne résout QUE les fonctions nommées sur window :
+            // l'appel direct "matchMedia" échouait silencieusement (JSRuntime
+            // n'a pas de fonction nommée « matchMedia ») → le try/catch avalait
+            // l'exception → le formulaire restait DÉPLIÉ sur mobile/web.
+            // On appelle via un wrapper JS : window.__gtdFabDrag.isMobile().
+            var match = await JS.InvokeAsync<bool>("__gtdFabIsMobile");
+            if (match && !isMobile)
             {
                 isMobile = true;
                 captureExpanded = false;

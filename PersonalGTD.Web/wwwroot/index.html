@@ -256,8 +256,9 @@
     <script src="_content/PersonalGTD.Shared/js/quick-search.js"></script>
     <!-- Local-first (phase 2) : cache IndexedDB window.__gtdLocalStore -->
     <script src="_content/PersonalGTD.Shared/js/local-store.js"></script>
-    <!-- FAB flottant déplaçable par glisser (mobile) : position mémorisée -->
-    <script src="_content/PersonalGTD.Shared/js/fab-drag.js"></script>
+    <!-- FAB flottant déplaçable par glisser (mobile) : position mémorisée.
+         ?v=N : anti-cache — force le service worker à recharger la nouvelle version. -->
+    <script src="_content/PersonalGTD.Shared/js/fab-drag.js?v=20270102b"></script>
 </body>
 
 </html>
